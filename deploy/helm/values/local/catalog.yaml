@@ -1,0 +1,10 @@
+name: catalog
+environment: local
+image: {repository: localhost/crevane/catalog, tag: "0.1.0", pullPolicy: Never}
+env: {}
+envFromSecrets:
+  - {name: JWT_SECRET, secret: crevane-jwt, key: secret}
+  - {name: DATABASE_URL, secret: db-catalog, key: url}
+  - {name: REDIS_URL, secret: crevane-redis, key: url}
+otel:
+  extraResourceAttributes: "team=crm"

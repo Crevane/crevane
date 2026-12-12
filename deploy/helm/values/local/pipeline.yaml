@@ -1,0 +1,11 @@
+name: pipeline
+environment: local
+image: {repository: localhost/crevane/pipeline, tag: "0.1.0", pullPolicy: Never}
+env:
+  ACCOUNTS_URL: http://accounts.crevane
+  CHAOS_ENABLED: "true"   # local/drill environments only
+envFromSecrets:
+  - {name: JWT_SECRET, secret: crevane-jwt, key: secret}
+  - {name: DATABASE_URL, secret: db-pipeline, key: url}
+otel:
+  extraResourceAttributes: "team=crm"

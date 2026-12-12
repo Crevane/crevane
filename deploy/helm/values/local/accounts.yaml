@@ -1,0 +1,9 @@
+name: accounts
+environment: local
+image: {repository: localhost/crevane/accounts, tag: "0.1.0", pullPolicy: Never}
+env: {}
+envFromSecrets:
+  - {name: JWT_SECRET, secret: crevane-jwt, key: secret}
+  - {name: DATABASE_URL, secret: db-accounts, key: url}
+otel:
+  extraResourceAttributes: "team=crm"
