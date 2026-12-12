@@ -1,0 +1,23 @@
+name: ""                       # defaults to release name
+image: {repository: "", tag: "", pullPolicy: IfNotPresent}
+replicas: 1
+port: 8080
+env: {}                        # plain env vars
+envFromSecrets: []             # [{name: DATABASE_URL, secret: accounts-db, key: url}]
+otel:
+  enabled: true
+  endpoint: http://otel-agent.observability:4317
+  extraResourceAttributes: ""  # e.g. team=crm
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 128Mi}
+probes:
+  liveness: {path: /healthz}
+  readiness: {path: /readyz}
+service: {type: ClusterIP, port: 80}
+autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilization: 70}
+pdb: {enabled: false, minAvailable: 1}
+networkPolicy: {enabled: false, allowFromApps: []}
+metrics:
+  serviceMonitor: false        # OTLP push is the default; enable only for services that expose /metrics
+terminationGracePeriodSeconds: 40

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: crevane-service
+description: Shared chart for all Crevane in-house services (Go and Python)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
