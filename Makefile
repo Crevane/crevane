@@ -67,3 +67,42 @@ gw-forward: ## http://localhost:18080 -> gateway
 
 traffic: ## 60s of synthetic CRM traffic (needs gw-forward)
 	scripts/traffic.sh 60
+
+# ---- AI layer (Phase 4) ----
+AI_VERSION ?= 0.1.5
+AI_SERVICES := mock-llm ai-orchestrator ai-scorer
+
+.PHONY: ai-test ai-build ai-load ai-up ai-data llm-real llm-mock ai-forward
+ai-test:
+	cd ai && uv run --no-sync pytest -q
+
+ai-build:
+	podman build -q -t crevane/ai:$(AI_VERSION) ai
+
+ai-load:
+	podman save -o /tmp/crevane-ai.tar localhost/crevane/ai:$(AI_VERSION) && kind load image-archive /tmp/crevane-ai.tar --name kind && rm -f /tmp/crevane-ai.tar
+
+ai-data: ## pgvector Postgres + LiteLLM gateway (secrets: see `make ai-secrets`)
+	kubectl apply -f deploy/data/postgres-ai.yaml
+	kubectl -n crevane create configmap litellm-config --from-file=config.yaml=deploy/ai/litellm-config.yaml --dry-run=client -o yaml | kubectl apply -f -
+	sed "s/{{CONFIG_SHA}}/$$(shasum deploy/ai/litellm-config.yaml | cut -c1-12)/" deploy/ai/litellm.yaml | kubectl apply -f -
+
+ai-secrets: ## Local secrets for the AI layer. Idempotent; never overwrites an existing master key.
+	kubectl -n crevane get secret litellm-secrets >/dev/null 2>&1 || kubectl -n crevane create secret generic litellm-secrets \
+	  --from-literal=master-key="sk-$$(openssl rand -hex 24)" \
+	  --from-literal=database-url="postgresql://postgres:local-dev-only-change-me@postgres-ai.crevane:5432/litellm?sslmode=disable"
+	kubectl -n crevane create secret generic db-ai --from-literal=url="postgresql://postgres:local-dev-only-change-me@postgres-ai.crevane:5432/ai?sslmode=disable" --dry-run=client -o yaml | kubectl apply -f -
+
+ai-up:
+	$(foreach s,$(AI_SERVICES),helm upgrade --install $(s) $(CHART) -n crevane -f deploy/helm/values/local/$(s).yaml --set image.tag=$(AI_VERSION) &&) true
+
+llm-real: ## Switch agents to real Claude Haiku via LiteLLM. Needs ANTHROPIC_API_KEY exported in YOUR shell (never stored in git).
+	@test -n "$$ANTHROPIC_API_KEY" || (echo "export ANTHROPIC_API_KEY first"; exit 1)
+	kubectl -n crevane create secret generic llm-keys --from-literal=anthropic="$$ANTHROPIC_API_KEY" --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n crevane rollout restart deploy/litellm
+	helm upgrade --install ai-orchestrator $(CHART) -n crevane -f deploy/helm/values/local/ai-orchestrator.yaml --set image.tag=$(AI_VERSION) --set env.LLM_MODEL=real-fast
+	helm upgrade --install ai-scorer $(CHART) -n crevane -f deploy/helm/values/local/ai-scorer.yaml --set image.tag=$(AI_VERSION) --set env.LLM_MODEL=real-fast
+
+llm-mock: ## Back to the free mock model (default)
+	helm upgrade --install ai-orchestrator $(CHART) -n crevane -f deploy/helm/values/local/ai-orchestrator.yaml --set image.tag=$(AI_VERSION)
+	helm upgrade --install ai-scorer $(CHART) -n crevane -f deploy/helm/values/local/ai-scorer.yaml --set image.tag=$(AI_VERSION)
