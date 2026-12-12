@@ -49,11 +49,12 @@ func main() {
 				"pipeline": config.String("PIPELINE_URL", "http://pipeline:8080"),
 				"catalog":  config.String("CATALOG_URL", "http://catalog:8080"),
 				"worker":   config.String("WORKER_URL", "http://worker:8080"),
+				"ai":       config.String("AI_URL", "http://ai-orchestrator:8080"),
 			}
 			routes := map[string]string{
 				"/api/v1/accounts": "accounts", "/api/v1/leads": "pipeline", "/api/v1/deals": "pipeline",
 				"/api/v1/pipeline": "pipeline", "/api/v1/products": "catalog", "/api/v1/quotes": "catalog",
-				"/api/v1/activities": "worker", "/api/v1/notifications": "worker",
+				"/api/v1/activities": "worker", "/api/v1/notifications": "worker", "/api/v1/ai": "ai",
 			}
 			for prefix, svc := range routes {
 				h := protect(upstream(d.Log, backends[svc]))

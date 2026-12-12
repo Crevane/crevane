@@ -23,6 +23,7 @@ func upstream(log *slog.Logger, target string) http.Handler {
 		panic(err)
 	}
 	rp := &httputil.ReverseProxy{
+		FlushInterval: -1, // flush immediately: required for SSE (AI chat streaming)
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(u)
 			r.Out.URL.Path = strings.TrimPrefix(r.In.URL.Path, "/api/v1")

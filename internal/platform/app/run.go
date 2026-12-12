@@ -81,6 +81,7 @@ func run(ctx context.Context, log *slog.Logger, s Spec) error {
 		Ready:           ready,
 		DrainDelay:      config.Duration("DRAIN_DELAY", 5*time.Second),
 		ShutdownTimeout: config.Duration("SHUTDOWN_TIMEOUT", 20*time.Second),
+		WriteTimeout:    config.Duration("HTTP_WRITE_TIMEOUT", 30*time.Second),
 		Middleware:      []func(http.Handler) http.Handler{d.Chaos.Middleware},
 	})
 	// ctx is cancelled by now; give background workers a bounded window to finish in-flight work.

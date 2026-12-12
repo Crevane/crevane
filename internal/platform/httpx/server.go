@@ -23,6 +23,8 @@ type Options struct {
 	// before connections stop being accepted.
 	DrainDelay      time.Duration
 	ShutdownTimeout time.Duration
+	// WriteTimeout bounds a response; streaming (SSE) endpoints extend their own deadline with http.ResponseController.
+	WriteTimeout time.Duration
 	// Extra middlewares inside the tracing layer (e.g. chaos injection).
 	Middleware []func(http.Handler) http.Handler
 }
@@ -63,12 +65,16 @@ func Serve(ctx context.Context, o Options) error {
 		}),
 	)(app))
 
+	writeTimeout := o.WriteTimeout
+	if writeTimeout == 0 {
+		writeTimeout = 30 * time.Second
+	}
 	srv := &http.Server{
 		Addr:              o.Addr,
 		Handler:           root,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       90 * time.Second,
 	}
 	errCh := make(chan error, 1)
