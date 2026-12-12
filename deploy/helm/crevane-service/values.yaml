@@ -7,6 +7,7 @@ env: {}                        # plain env vars
 envFromSecrets: []             # [{name: DATABASE_URL, secret: accounts-db, key: url}]
 otel:
   enabled: true
+  protocol: grpc                # grpc | http/protobuf (JS libraries such as @vercel/otel only speak http)
   endpoint: http://otel-agent.observability:4317
   extraResourceAttributes: ""  # e.g. team=crm
 resources:
@@ -16,6 +17,7 @@ probes:
   liveness: {path: /healthz}
   readiness: {path: /readyz}
 service: {type: ClusterIP, port: 80}
+ingress: {enabled: false, className: nginx, host: "", path: /, pathType: Prefix, annotations: {}}
 autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilization: 70}
 pdb: {enabled: false, minAvailable: 1}
 networkPolicy: {enabled: false, allowFromApps: []}

@@ -1,0 +1,23 @@
+name: web
+environment: local
+image: {repository: localhost/crevane/web, tag: "0.1.3", pullPolicy: Never}
+env:
+  GATEWAY_URL: http://gateway.crevane
+  NEXT_PUBLIC_ENVIRONMENT: local
+  COOKIE_SECURE: "false"    # plain http on localhost; set true behind TLS (AWS)
+envFromSecrets: []
+otel:
+  protocol: http/protobuf
+  endpoint: http://otel-agent.observability:4318
+  # Server-side (BFF) spans: continue the browser's trace into the backend.
+  extraResourceAttributes: "team=frontend"
+probes:
+  liveness: {path: /healthz}
+  readiness: {path: /healthz}
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 320Mi}
+ingress:
+  enabled: true
+  className: nginx
+  path: /

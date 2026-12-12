@@ -41,7 +41,7 @@ spec:
               valueFrom: {fieldRef: {fieldPath: metadata.name}}
             {{- if .Values.otel.enabled }}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.otel.endpoint | quote }}}
-            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: {{ .Values.otel.protocol | quote }}}
             - {name: OTEL_EXPORTER_OTLP_INSECURE, value: "true"}
             - {name: OTEL_METRIC_EXPORT_INTERVAL, value: "15000"}
             - name: OTEL_RESOURCE_ATTRIBUTES
