@@ -4,7 +4,9 @@
 package chaos
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"net/http"
 	"strings"
@@ -88,4 +90,36 @@ func (i *Injector) Middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// ErrInjected is returned by Apply when an error fault fires.
+var ErrInjected = errors.New("chaos: injected failure")
+
+// Apply injects the active fault into non-HTTP code paths (e.g. a Kafka consumer calling a downstream). The scope
+// (like "worker/notify") is matched against the rule's path_prefix, so one control endpoint drives both HTTP and
+// background faults. It sleeps for the configured latency and may return ErrInjected.
+func (i *Injector) Apply(ctx context.Context, scope string) error {
+	if !i.enabled {
+		return nil
+	}
+	rule := i.rule.Load()
+	if rule == nil || !strings.HasPrefix(scope, rule.PathPrefix) {
+		return nil
+	}
+	span := trace.SpanFromContext(ctx)
+	if rule.LatencyMs > 0 {
+		span.SetAttributes(attribute.Bool("chaos.latency", true))
+		i.injects.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", "latency")))
+		select {
+		case <-time.After(time.Duration(rule.LatencyMs) * time.Millisecond):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	if rule.ErrorRate > 0 && rand.Float64() < rule.ErrorRate {
+		span.SetAttributes(attribute.Bool("chaos.error", true))
+		i.injects.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", "error")))
+		return ErrInjected
+	}
+	return nil
 }
