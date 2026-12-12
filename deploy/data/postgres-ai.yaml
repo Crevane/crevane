@@ -1,0 +1,55 @@
+# Separate Postgres for the AI layer (pgvector for RAG; LiteLLM key/spend tables). Kept apart from the CRM databases:
+# different blast radius, different extensions, different lifecycle. On AWS: a second RDS instance/cluster with the vector extension enabled.
+apiVersion: v1
+kind: Secret
+metadata: {name: postgres-ai-admin, namespace: crevane}
+stringData: {POSTGRES_PASSWORD: local-dev-only-change-me}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: postgres-ai-init, namespace: crevane}
+data:
+  01-databases.sql: |
+    CREATE DATABASE litellm;
+    CREATE DATABASE ai;
+  02-extensions.sh: |
+    #!/bin/sh
+    psql -v ON_ERROR_STOP=1 -U postgres -d ai -c 'CREATE EXTENSION IF NOT EXISTS vector;'
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres-ai, namespace: crevane}
+spec:
+  serviceName: postgres-ai
+  replicas: 1
+  selector: {matchLabels: {app: postgres-ai}}
+  template:
+    metadata: {labels: {app: postgres-ai}}
+    spec:
+      securityContext: {fsGroup: 999, runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:0.8.1-pg17
+          ports: [{containerPort: 5432, name: pg}]
+          envFrom: [{secretRef: {name: postgres-ai-admin}}]
+          env: [{name: PGDATA, value: /var/lib/postgresql/data/pgdata}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {memory: 384Mi}}
+          readinessProbe: {exec: {command: [pg_isready, -U, postgres]}, periodSeconds: 5}
+          livenessProbe: {exec: {command: [pg_isready, -U, postgres]}, periodSeconds: 20, failureThreshold: 6}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap: {name: postgres-ai-init, defaultMode: 0555}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres-ai, namespace: crevane}
+spec:
+  selector: {app: postgres-ai}
+  ports: [{port: 5432, name: pg}]
