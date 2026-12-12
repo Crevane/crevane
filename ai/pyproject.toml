@@ -1,0 +1,36 @@
+[project]
+name = "crevane-ai"
+version = "0.1.0"
+description = "Crevane CRM AI layer: agentic copilot, lead scorer, mock LLM provider"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "httpx>=0.28",
+  "pyjwt>=2.9",
+  "psycopg[binary,pool]>=3.2",
+  "pydantic>=2.9",
+  "opentelemetry-api>=1.30",
+  "opentelemetry-sdk>=1.30",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.30",
+  "opentelemetry-instrumentation-fastapi",
+  "opentelemetry-instrumentation-httpx",
+  "opentelemetry-instrumentation-system-metrics",
+]
+
+[project.optional-dependencies]
+# Orchestrator: agent framework + embeddings. Scorer: Kafka + LLM client. Mock LLM needs nothing extra.
+orchestrator = ["langgraph>=0.6", "langchain-core>=0.3", "langchain-openai>=0.3", "openai>=1.60,<2", "fastembed>=0.5", "pgvector>=0.3"]
+scorer = ["aiokafka>=0.12", "openai>=1.60,<2", "cramjam>=2.9"]  # cramjam: snappy/lz4/zstd codecs used by the Go producers
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crevane_ai"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
