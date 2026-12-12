@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Dark is the default; `.light` overrides. Violet accent. */
+:root {
+  --background: 240 10% 5%;
+  --foreground: 240 10% 96%;
+  --card: 240 8% 8%;
+  --card-foreground: 240 10% 96%;
+  --muted: 240 6% 13%;
+  --muted-foreground: 240 5% 65%;
+  --border: 240 6% 16%;
+  --input: 240 6% 18%;
+  --primary: 262 83% 66%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 262 40% 18%;
+  --success: 152 60% 45%;
+  --warning: 38 92% 55%;
+  --danger: 0 72% 60%;
+  --ring: 262 83% 66%;
+  color-scheme: dark;
+}
+:root.light {
+  --background: 0 0% 99%;
+  --foreground: 240 10% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 10%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 240 4% 40%;
+  --border: 240 6% 90%;
+  --input: 240 6% 88%;
+  --primary: 262 83% 58%;
+  --accent: 262 80% 96%;
+  --success: 152 60% 32%;
+  --warning: 32 90% 40%;
+  --danger: 0 72% 48%;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-success: hsl(var(--success));
+  --color-warning: hsl(var(--warning));
+  --color-danger: hsl(var(--danger));
+  --color-ring: hsl(var(--ring));
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-lg: 0.75rem;
+  --radius-md: 0.5rem;
+}
+
+* { border-color: hsl(var(--border)); }
+html, body { height: 100%; }
+body { background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 8px; }
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: fade-in .25s ease-out both; }
+.glow { box-shadow: 0 0 0 1px hsl(var(--primary) / .35), 0 8px 30px -8px hsl(var(--primary) / .35); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
