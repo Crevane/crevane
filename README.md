@@ -1,6 +1,6 @@
 # Crevane CRM - observability learning platform
 
-Status: Phase 5 done (Next.js frontend, BFF, ingress, browser RUM). See docs/learning/
+Status: Phases 0-7 done (platform, Go services, Kafka, AI, frontend, dashboards, SLOs). Next: Phase 8 (load tests, chaos drills). See docs/learning/
 
 ## Telemetry flow
 app --OTLP--> otel-agent (DaemonSet: k8s metadata, container logs, kubelet metrics)
@@ -39,3 +39,10 @@ Docs: docs/learning/phase4-ai-agents.md. Ask the copilot: POST /api/v1/ai/chat (
     make web-test                   # typecheck + lint + vitest
     make vm-clock-sync              # local only: fixes podman-VM clock drift after the Mac sleeps
 Docs: docs/learning/phase5-frontend-rum.md
+
+## Dashboards, SLOs, alerting (Phases 6-7)
+    make dashboards-up                  # render dashboards-as-code (Python) and load them into Grafana
+    make slo-up alertsink-up            # Pyrra + 9 SLOs, and the local alert webhook receiver
+    make obs-forward && make dash-check # execute every dashboard query against the real backends
+    make slo-ui                         # Pyrra error-budget UI: http://localhost:9099
+Docs: docs/learning/phase6-dashboards.md, docs/learning/phase7-slos.md, runbooks in docs/runbooks/.
