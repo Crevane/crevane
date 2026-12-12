@@ -1,0 +1,1084 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dash-crevane-k8s-use
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: crevane
+  annotations:
+    grafana_folder: "Crevane"
+data:
+  crevane-k8s-use.json: |
+    {
+     "uid": "crevane-k8s-use",
+     "title": "Crevane / Kubernetes USE",
+     "description": "Utilisation, Saturation, Errors for nodes and workloads.",
+     "tags": [
+      "crevane",
+      "use",
+      "kubernetes"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "30s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "prometheus"
+        },
+        "query": {
+         "query": "label_values(kube_pod_info, namespace)",
+         "refId": "namespace-q"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "sort": 1,
+        "regex": "",
+        "allValue": ".*",
+        "current": {
+         "selected": true,
+         "text": [
+          "crevane"
+         ],
+         "value": [
+          "crevane"
+         ]
+        }
+       }
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+       }
+      ]
+     },
+     "links": [],
+     "panels": [
+      {
+       "id": 23,
+       "type": "text",
+       "title": "How to read this",
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+       },
+       "options": {
+        "mode": "markdown",
+        "content": "**USE** = for each resource: **U**tilisation (how busy), **S**aturation (queueing / pressure, the early warning), **E**rrors. Node memory *utilisation* can look fine while *pressure stall* (PSI) shows processes already waiting: check both."
+       }
+      },
+      {
+       "id": 24,
+       "type": "row",
+       "title": "Node: CPU, memory, disk",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 25,
+       "type": "stat",
+       "title": "Node CPU utilisation",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.7
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 26,
+       "type": "stat",
+       "title": "Node memory utilisation",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.8
+           },
+           {
+            "color": "red",
+            "value": 0.92
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 27,
+       "type": "stat",
+       "title": "Memory pressure (PSI, waiting)",
+       "description": "Saturation: share of time tasks stalled waiting for memory. Non-zero = the node is thrashing.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "rate(node_pressure_memory_waiting_seconds_total[$__rate_interval])",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.05
+           },
+           {
+            "color": "red",
+            "value": 0.2
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 28,
+       "type": "stat",
+       "title": "Data disk used (/var)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "1 - sum(node_filesystem_avail_bytes{mountpoint=\"/var\"}) / sum(node_filesystem_size_bytes{mountpoint=\"/var\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.75
+           },
+           {
+            "color": "red",
+            "value": 0.9
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 29,
+       "type": "stat",
+       "title": "Clock offset",
+       "description": "Clock skew corrupts traces (we saw a 47-minute 'span' when the VM clock drifted) and breaks token expiry.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max(abs(node_timex_offset_seconds))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.05
+           },
+           {
+            "color": "red",
+            "value": 0.5
+           }
+          ]
+         },
+         "decimals": 3
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 30,
+       "type": "stat",
+       "title": "Pod restarts (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           },
+           {
+            "color": "red",
+            "value": 5
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 31,
+       "type": "timeseries",
+       "title": "CPU: utilisation vs load",
+       "description": "Utilisation near 100% is fine if load per core stays below 1. Load per core > 1 means runnable tasks are queueing.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
+         "legendFormat": "CPU used",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "node_load1 / count(count by (cpu) (node_cpu_seconds_total))",
+         "legendFormat": "load1 per core (saturation)",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 32,
+       "type": "timeseries",
+       "title": "Memory: available vs pressure",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "node_memory_MemAvailable_bytes",
+         "legendFormat": "available",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "rate(node_pressure_memory_stalled_seconds_total[$__rate_interval]) * 1e9",
+         "legendFormat": "stalled (scaled)",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 33,
+       "type": "timeseries",
+       "title": "Disk: IO busy time and pressure",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(node_disk_io_time_seconds_total[$__rate_interval]))",
+         "legendFormat": "IO busy",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "rate(node_pressure_io_waiting_seconds_total[$__rate_interval])",
+         "legendFormat": "IO waiting (PSI)",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 34,
+       "type": "row",
+       "title": "Workloads: per pod, in the crevane namespace",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 35,
+       "type": "timeseries",
+       "title": "Memory working set vs limit (OOMKill risk)",
+       "description": "Ratio of real memory to the pod's limit. Approaching 1.0 means the kernel OOM-killer is next. Tempo hit this twice.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container!=\"\", container!=\"POD\"}) / sum by (pod) (kube_pod_container_resource_limits{namespace=~\"$namespace\", resource=\"memory\"})",
+         "legendFormat": "{{pod}}",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true,
+          "thresholdsStyle": {
+           "mode": "line"
+          }
+         },
+         "max": 1.2,
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "transparent",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.8
+           },
+           {
+            "color": "red",
+            "value": 0.95
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 36,
+       "type": "timeseries",
+       "title": "CPU usage by pod (cores)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container!=\"\", container!=\"POD\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 37,
+       "type": "timeseries",
+       "title": "Restarts (increase over 10m)",
+       "description": "Errors for the pod resource. A climbing line is a crash loop.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\"}[10m]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 38,
+       "type": "table",
+       "title": "Last termination reasons (OOMKilled, Error, ...)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max by (namespace, pod, container, reason) (kube_pod_container_status_last_terminated_reason{namespace=~\"$namespace\"} == 1)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 25,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showHeader": true
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 39,
+       "type": "table",
+       "title": "Pods not Running/Succeeded",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (namespace, pod, phase) (kube_pod_status_phase{namespace=~\"$namespace\", phase!~\"Running|Succeeded\"} == 1)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true,
+         "format": "table"
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+       },
+       "options": {
+        "showHeader": true
+       },
+       "transformations": [
+        {
+         "id": "organize",
+         "options": {
+          "excludeByName": {
+           "Time": true
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": 40,
+       "type": "timeseries",
+       "title": "Available replicas per deployment",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (deployment) (kube_deployment_status_replicas_available{namespace=~\"$namespace\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 41,
+       "type": "timeseries",
+       "title": "Ingress controller: requests/s and connections",
+       "description": "Process-level view. Per-request status/latency come from ingress TRACES and the browser span-metrics (see Web Vitals dashboard); this ingress build exports no per-request series.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(nginx_ingress_controller_nginx_process_requests_total[$__rate_interval]))",
+         "legendFormat": "requests/s",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(nginx_ingress_controller_nginx_process_connections{state=\"active\"})",
+         "legendFormat": "active connections",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      }
+     ]
+    }
