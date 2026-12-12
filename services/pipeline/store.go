@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/crevane/crevane/internal/platform/events"
 	"github.com/crevane/crevane/internal/platform/httpx"
+	"github.com/crevane/crevane/internal/platform/outbox"
 )
 
 type Lead struct {
@@ -64,10 +66,31 @@ func mapErr(err error, what string) error {
 }
 
 func (s *Store) CreateLead(ctx context.Context, l Lead) (Lead, error) {
-	rows, _ := s.db.Query(ctx, `INSERT INTO leads (tenant_id, name, email, company, source)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Lead{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rows, _ := tx.Query(ctx, `INSERT INTO leads (tenant_id, name, email, company, source)
 		VALUES ($1,$2,$3,$4,$5) RETURNING `+leadCols, l.TenantID, l.Name, l.Email, l.Company, l.Source)
 	out, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Lead])
-	return out, mapErr(err, "lead")
+	if err != nil {
+		return out, mapErr(err, "lead")
+	}
+	if err := emit(ctx, tx, events.TopicLeads, events.TypeLeadCreated, out.TenantID, out.ID,
+		events.LeadCreated{LeadID: out.ID.String(), Name: out.Name, Email: out.Email, Company: out.Company, Source: out.Source}); err != nil {
+		return out, err
+	}
+	return out, tx.Commit(ctx)
+}
+
+// emit enqueues a domain event in the caller's transaction (transactional outbox).
+func emit(ctx context.Context, tx pgx.Tx, topic, typ string, tenant, subject uuid.UUID, data any) error {
+	ev, err := events.New("pipeline", typ, tenant.String(), subject.String(), data)
+	if err != nil {
+		return err
+	}
+	return outbox.Add(ctx, tx, topic, ev)
 }
 
 func (s *Store) ListLeads(ctx context.Context, tenant uuid.UUID, status string, p httpx.Page) ([]Lead, error) {
@@ -81,10 +104,22 @@ func (s *Store) ListLeads(ctx context.Context, tenant uuid.UUID, status string, 
 }
 
 func (s *Store) UpdateLeadScore(ctx context.Context, tenant, id uuid.UUID, score int, status string) (Lead, error) {
-	rows, _ := s.db.Query(ctx, `UPDATE leads SET score=$3, status=CASE WHEN $4='' THEN status ELSE $4 END, updated_at=now()
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Lead{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rows, _ := tx.Query(ctx, `UPDATE leads SET score=$3, status=CASE WHEN $4='' THEN status ELSE $4 END, updated_at=now()
 		WHERE tenant_id=$1 AND id=$2 RETURNING `+leadCols, tenant, id, score, status)
 	out, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Lead])
-	return out, mapErr(err, "lead")
+	if err != nil {
+		return out, mapErr(err, "lead")
+	}
+	if err := emit(ctx, tx, events.TopicLeads, events.TypeLeadScored, tenant, id,
+		events.LeadScored{LeadID: id.String(), Score: score, Status: out.Status}); err != nil {
+		return out, err
+	}
+	return out, tx.Commit(ctx)
 }
 
 func (s *Store) CreateDeal(ctx context.Context, d Deal) (Deal, error) {
@@ -100,6 +135,10 @@ func (s *Store) CreateDeal(ctx context.Context, d Deal) (Deal, error) {
 		return out, mapErr(err, "deal")
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO deal_stage_history (deal_id, from_stage, to_stage) VALUES ($1, NULL, $2)`, out.ID, out.Stage); err != nil {
+		return out, err
+	}
+	if err := emit(ctx, tx, events.TopicDeals, events.TypeDealCreated, out.TenantID, out.ID,
+		events.DealCreated{DealID: out.ID.String(), AccountID: out.AccountID.String(), Name: out.Name, AmountCents: out.AmountCents, Currency: out.Currency}); err != nil {
 		return out, err
 	}
 	return out, tx.Commit(ctx)
@@ -141,6 +180,10 @@ func (s *Store) MoveStage(ctx context.Context, tenant, id uuid.UUID, to string) 
 		return out, from, mapErr(err, "deal")
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO deal_stage_history (deal_id, from_stage, to_stage) VALUES ($1,$2,$3)`, id, from, to); err != nil {
+		return out, from, err
+	}
+	if err := emit(ctx, tx, events.TopicDeals, events.TypeDealStageChanged, tenant, id,
+		events.DealStageChanged{DealID: id.String(), AccountID: out.AccountID.String(), Name: out.Name, AmountCents: out.AmountCents, From: from, To: to}); err != nil {
 		return out, from, err
 	}
 	return out, from, tx.Commit(ctx)
