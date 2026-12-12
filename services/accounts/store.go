@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/crevane/crevane/internal/platform/events"
 	"github.com/crevane/crevane/internal/platform/httpx"
+	"github.com/crevane/crevane/internal/platform/outbox"
 )
 
 type Account struct {
@@ -60,10 +62,27 @@ func mapErr(err error, what string) error {
 }
 
 func (s *Store) CreateAccount(ctx context.Context, a Account) (Account, error) {
-	rows, _ := s.db.Query(ctx, `INSERT INTO accounts (tenant_id, name, industry, website, size)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Account{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rows, _ := tx.Query(ctx, `INSERT INTO accounts (tenant_id, name, industry, website, size)
 		VALUES ($1,$2,$3,$4,$5) RETURNING `+accountCols, a.TenantID, a.Name, a.Industry, a.Website, a.Size)
 	out, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Account])
-	return out, mapErr(err, "account")
+	if err != nil {
+		return out, mapErr(err, "account")
+	}
+	// Same transaction as the insert: the event exists if and only if the account does.
+	ev, err := events.New("accounts", events.TypeAccountCreated, out.TenantID.String(), out.ID.String(),
+		events.AccountCreated{AccountID: out.ID.String(), Name: out.Name, Industry: out.Industry})
+	if err != nil {
+		return out, err
+	}
+	if err := outbox.Add(ctx, tx, events.TopicAccounts, ev); err != nil {
+		return out, err
+	}
+	return out, tx.Commit(ctx)
 }
 
 func (s *Store) GetAccount(ctx context.Context, tenant, id uuid.UUID) (Account, error) {
