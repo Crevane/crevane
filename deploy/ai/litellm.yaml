@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: litellm, namespace: crevane, labels: {app: litellm}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: litellm}}
+  template:
+    metadata:
+      labels: {app: litellm}
+      annotations: {checksum/config: "{{CONFIG_SHA}}"}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm-database:main-stable
+          imagePullPolicy: IfNotPresent
+          args: ["--config", "/etc/litellm/config.yaml", "--port", "4000", "--num_workers", "1"]
+          ports: [{containerPort: 4000, name: http}]
+          env:
+            - {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: litellm-secrets, key: database-url}}}
+            - {name: LITELLM_MASTER_KEY, valueFrom: {secretKeyRef: {name: litellm-secrets, key: master-key}}}
+            - {name: ANTHROPIC_API_KEY, valueFrom: {secretKeyRef: {name: llm-keys, key: anthropic, optional: true}}}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-agent.observability:4317"}
+            - {name: OTEL_EXPORTER_OTLP_PROTOCOL, value: grpc}
+            - {name: OTEL_SERVICE_NAME, value: litellm}
+            - {name: OTEL_RESOURCE_ATTRIBUTES, value: "service.namespace=crevane,deployment.environment.name=local,team=platform"}
+            - {name: USE_PRISMA_MIGRATE, value: "True"}
+            - {name: LITELLM_LOG, value: INFO}
+            - {name: HOME, value: /tmp}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 900Mi}}
+          readinessProbe: {httpGet: {path: /health/readiness, port: http}, periodSeconds: 10, failureThreshold: 6}
+          livenessProbe: {httpGet: {path: /health/liveliness, port: http}, periodSeconds: 20, failureThreshold: 5}
+          startupProbe: {httpGet: {path: /health/liveliness, port: http}, periodSeconds: 5, failureThreshold: 60}
+          volumeMounts:
+            - {name: config, mountPath: /etc/litellm}
+            - {name: tmp, mountPath: /tmp}
+            - {name: cache, mountPath: /.cache}
+      volumes:
+        - name: config
+          configMap: {name: litellm-config}
+        - {name: tmp, emptyDir: {}}
+        - {name: cache, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: litellm, namespace: crevane, labels: {app: litellm}}
+spec:
+  selector: {app: litellm}
+  ports: [{port: 4000, targetPort: http, name: http}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: litellm, namespace: crevane}
+spec:
+  selector: {matchLabels: {app: litellm}}
+  endpoints: [{port: http, path: /metrics/, interval: 30s}]

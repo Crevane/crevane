@@ -1,0 +1,14 @@
+name: mock-llm
+environment: local
+image: {repository: localhost/crevane/ai, tag: "0.1.5", pullPolicy: Never}
+command: ["python", "-m", "crevane_ai.mockllm"]
+port: 8080
+env: {}
+otel:
+  extraResourceAttributes: "team=platform"
+probes:
+  liveness: {path: /healthz}
+  readiness: {path: /healthz}
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 160Mi}
