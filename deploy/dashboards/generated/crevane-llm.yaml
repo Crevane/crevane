@@ -1,0 +1,1742 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dash-crevane-llm
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: crevane
+  annotations:
+    grafana_folder: "Crevane"
+data:
+  crevane-llm.json: |
+    {
+     "uid": "crevane-llm",
+     "title": "Crevane / LLM, agents & RAG",
+     "description": "Cost, tokens, agent control-flow health, retrieval quality and lead scoring.",
+     "tags": [
+      "crevane",
+      "llm",
+      "ai"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "30s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "model",
+        "label": "Model",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "prometheus"
+        },
+        "query": {
+         "query": "label_values(litellm_spend_metric_total, model)",
+         "refId": "model-q"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "sort": 1,
+        "regex": "",
+        "allValue": ".*",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        }
+       }
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+       }
+      ]
+     },
+     "links": [],
+     "panels": [
+      {
+       "id": 84,
+       "type": "text",
+       "title": "Why LLM observability is different",
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+       },
+       "options": {
+        "mode": "markdown",
+        "content": "Cost and quality are SLIs too. **Tokens = money** (watch cost per run, not just per call), a stuck agent loops quietly while every call returns 200, and a retrieval miss produces a fluent wrong answer with no error. So this board tracks **cost**, **agent control-flow health** (steps, tokens, guardrails) and **retrieval quality** next to the usual latency/errors."
+       }
+      },
+      {
+       "id": 85,
+       "type": "row",
+       "title": "Cost and usage (LiteLLM gateway)",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 86,
+       "type": "stat",
+       "title": "Spend (last 1h, USD)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(litellm_spend_metric_total{model=~\"$model\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "currencyUSD",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 4
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 87,
+       "type": "stat",
+       "title": "Spend (last 24h, USD)",
+       "description": "Gateway hard budget is $5/day; this turns red as it approaches.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(litellm_spend_metric_total{model=~\"$model\"}[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "currencyUSD",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 2
+           },
+           {
+            "color": "red",
+            "value": 4.5
+           }
+          ]
+         },
+         "decimals": 4
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 88,
+       "type": "stat",
+       "title": "Tokens (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"$model\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 89,
+       "type": "stat",
+       "title": "LLM request rate",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(litellm_proxy_total_requests_metric_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "reqps",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 90,
+       "type": "stat",
+       "title": "Gateway failure ratio",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "(sum(rate(litellm_proxy_failed_requests_metric_total[$__rate_interval])) or vector(0)) / sum(rate(litellm_proxy_total_requests_metric_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.02
+           },
+           {
+            "color": "red",
+            "value": 0.1
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 91,
+       "type": "stat",
+       "title": "LLM latency p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(litellm_request_total_latency_metric_bucket{model=~\"$model\"}[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 5
+           },
+           {
+            "color": "red",
+            "value": 15
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 92,
+       "type": "timeseries",
+       "title": "Spend by model (USD/hour)",
+       "description": "Mock model is priced like Haiku so the cost story is realistic even with the free provider.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"$model\"}[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "currencyUSD",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 93,
+       "type": "timeseries",
+       "title": "Tokens by type (rate)",
+       "description": "Input vs output. Output tokens cost ~5x input, and long prompts (RAG, history) inflate input.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (gen_ai_token_type) (rate(gen_ai_client_token_usage_sum[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 94,
+       "type": "timeseries",
+       "title": "LLM latency percentiles by model",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, model) (rate(litellm_request_total_latency_metric_bucket{model=~\"$model\"}[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 95,
+       "type": "row",
+       "title": "Agent control-flow health (is the agent behaving?)",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 96,
+       "type": "stat",
+       "title": "Agent runs (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(crevane_agent_runs_total[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 97,
+       "type": "stat",
+       "title": "Unhealthy outcome ratio",
+       "description": "step_limit + token_budget + error + blocked. A rising value means loops, runaway cost or provider trouble.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "(sum(rate(crevane_agent_runs_total{outcome!=\"ok\"}[$__rate_interval])) or vector(0)) / sum(rate(crevane_agent_runs_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 4,
+        "y": 17,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.05
+           },
+           {
+            "color": "red",
+            "value": 0.2
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 98,
+       "type": "stat",
+       "title": "Steps per run p95",
+       "description": "The limit is 6. Approaching it means the agent is struggling.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_agent_steps_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 4
+           },
+           {
+            "color": "red",
+            "value": 6
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 99,
+       "type": "stat",
+       "title": "Tokens per run p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_agent_tokens_per_run_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 4000
+           },
+           {
+            "color": "red",
+            "value": 10000
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 100,
+       "type": "stat",
+       "title": "Guardrail triggers (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(crevane_agent_guardrail_triggers_total[1h])) or vector(0)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 101,
+       "type": "stat",
+       "title": "Thumbs-down ratio",
+       "description": "Direct quality signal from users.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(crevane_agent_feedback_total{rating=\"down\"}[24h])) / sum(increase(crevane_agent_feedback_total[24h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 20,
+        "y": 17,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.2
+           },
+           {
+            "color": "red",
+            "value": 0.4
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 102,
+       "type": "timeseries",
+       "title": "Runs by outcome",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (outcome) (rate(crevane_agent_runs_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 103,
+       "type": "timeseries",
+       "title": "Guardrail triggers by kind",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (kind) (rate(crevane_agent_guardrail_triggers_total[$__rate_interval])) or label_replace(vector(0), \"kind\", \"none\", \"\", \"\")",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 21,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 104,
+       "type": "timeseries",
+       "title": "Run duration percentiles",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(crevane_agent_run_duration_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_agent_run_duration_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 21,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 105,
+       "type": "timeseries",
+       "title": "Tool calls by tool and result",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (tool, result) (rate(crevane_agent_tool_calls_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 106,
+       "type": "timeseries",
+       "title": "Tool latency p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, tool) (rate(crevane_agent_tool_duration_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 29,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 107,
+       "type": "timeseries",
+       "title": "Steps and tokens per run (p50 / p95)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(crevane_agent_steps_bucket[$__rate_interval])))",
+         "legendFormat": "steps p50",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_agent_steps_bucket[$__rate_interval])))",
+         "legendFormat": "steps p95",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 29,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 108,
+       "type": "row",
+       "title": "Retrieval quality (RAG) and lead scoring",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 109,
+       "type": "timeseries",
+       "title": "Top retrieval similarity (p50 / p10)",
+       "description": "Cosine similarity of the best chunk. A falling p10 means questions the knowledge base can't answer: fluent, confident, wrong.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(crevane_rag_top_score_bucket[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.1, sum by (le) (rate(crevane_rag_top_score_bucket[$__rate_interval])))",
+         "legendFormat": "p10",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true,
+          "thresholdsStyle": {
+           "mode": "line"
+          }
+         },
+         "min": 0,
+         "max": 1,
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "transparent",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.45
+           }
+          ]
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 110,
+       "type": "timeseries",
+       "title": "Queries with no relevant chunk",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(crevane_rag_no_results_total[$__rate_interval])) or vector(0)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 38,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 111,
+       "type": "timeseries",
+       "title": "Retrieval latency p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_rag_retrieval_duration_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 38,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 112,
+       "type": "timeseries",
+       "title": "Lead scorer results",
+       "description": "scored / invalid_output / retry_exhausted. invalid_output = the model returned something that failed schema validation.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (result) (rate(crevane_scorer_leads_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 113,
+       "type": "timeseries",
+       "title": "Lead-to-score freshness p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_scorer_event_age_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 46,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 114,
+       "type": "timeseries",
+       "title": "Score distribution (p50)",
+       "description": "A sudden shift means the model or prompt changed behaviour (drift).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(crevane_scorer_score_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 46,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         },
+         "min": 0,
+         "max": 100
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 115,
+       "type": "table",
+       "title": "Expensive or failed agent runs (Tempo)",
+       "description": "",
+       "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "tempo",
+          "uid": "tempo"
+         },
+         "queryType": "traceql",
+         "query": "{ name = \"agent.run\" && (status = error || span.agent.tokens > 3000) }",
+         "refId": "A",
+         "limit": 20,
+         "tableType": "traces"
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 8
+       }
+      }
+     ]
+    }
