@@ -1,0 +1,14 @@
+name: alertsink
+environment: local
+image: {repository: localhost/crevane/alertsink, tag: "0.1.0", pullPolicy: Never}
+env:
+  RUNBOOK_BASE_URL: "docs/runbooks"
+otel:
+  enabled: false     # tiny local-only receiver; its logs are already collected
+envFromSecrets: []
+probes:
+  liveness: {path: /healthz}
+  readiness: {path: /healthz}
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {memory: 48Mi}
