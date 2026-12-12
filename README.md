@@ -1,6 +1,6 @@
 # Crevane CRM - observability learning platform
 
-Status: Phase 4 done (AI: LangGraph copilot, lead scorer, LiteLLM gateway, pgvector RAG). See docs/learning/
+Status: Phase 5 done (Next.js frontend, BFF, ingress, browser RUM). See docs/learning/
 
 ## Telemetry flow
 app --OTLP--> otel-agent (DaemonSet: k8s metadata, container logs, kubelet metrics)
@@ -31,3 +31,11 @@ Docs: docs/learning/phase3-async-kafka.md
     make ai-build ai-load ai-up              # build the Python image, load into kind, deploy mock-llm/orchestrator/scorer
     make llm-real                            # optional: real Claude Haiku (export ANTHROPIC_API_KEY first)
 Docs: docs/learning/phase4-ai-agents.md. Ask the copilot: POST /api/v1/ai/chat (also /ai/chat/stream for SSE).
+
+## Frontend (Phase 5)
+    make ingress-up                 # ingress-nginx with OTel + the /otlp browser-telemetry route
+    make web-build web-load web-up  # build the Next.js image, load into kind, deploy
+    make web-forward                # http://localhost:8080  (a fresh cluster from deploy/kind/kind-config.yaml maps 8080 natively)
+    make web-test                   # typecheck + lint + vitest
+    make vm-clock-sync              # local only: fixes podman-VM clock drift after the Mac sleeps
+Docs: docs/learning/phase5-frontend-rum.md
