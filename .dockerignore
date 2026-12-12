@@ -1,0 +1,9 @@
+.git
+deploy
+docs
+web
+ai
+infra
+loadtest
+drills
+*.md
