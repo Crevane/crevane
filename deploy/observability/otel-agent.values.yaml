@@ -1,0 +1,35 @@
+# Tier 1: per-node agent. App OTLP intake, k8s metadata enrichment, container log collection, forwards to gateway.
+mode: daemonset
+fullnameOverride: otel-agent
+image: {repository: otel/opentelemetry-collector-contrib}
+resources: {requests: {cpu: 50m, memory: 100Mi}, limits: {memory: 250Mi}}
+# Prefer the agent on the same node as the app (no cross-node hop)
+service: {enabled: true, trafficDistribution: PreferSameNode}
+presets:
+  kubernetesAttributes: {enabled: true, extractAllPodLabels: false}
+  logsCollection: {enabled: true, includeCollectorLogs: false}
+  kubeletMetrics: {enabled: true}
+ports:
+  otlp: {enabled: true, hostPort: 4317}
+  otlp-http: {enabled: true, hostPort: 4318}
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+config:
+  receivers:
+    kubelet_stats:
+      insecure_skip_verify: true  # kind only: kubelet cert has no IP SANs. Remove on EKS.
+  processors:
+    memory_limiter: {check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 25}
+    batch: {}
+    resource/cluster:
+      attributes:
+        - {key: k8s.cluster.name, value: crevane-local, action: upsert}
+  exporters:
+    otlp_grpc/gateway: {endpoint: "otel-gateway.observability:4317", tls: {insecure: true}}
+  service:
+    pipelines:
+      traces: {receivers: [otlp], processors: [memory_limiter, k8s_attributes, resource/cluster, batch], exporters: [otlp_grpc/gateway]}
+      metrics: {receivers: [otlp, kubelet_stats], processors: [memory_limiter, k8s_attributes, resource/cluster, batch], exporters: [otlp_grpc/gateway]}
+      logs: {receivers: [otlp, file_log], processors: [memory_limiter, k8s_attributes, resource/cluster, batch], exporters: [otlp_grpc/gateway]}
