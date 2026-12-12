@@ -132,3 +132,37 @@ web-forward: ## http://localhost:8080 -> ingress. (A fresh cluster created with 
 .PHONY: vm-clock-sync
 vm-clock-sync: ## Local only: the podman VM clock drifts while the Mac sleeps, skewing browser-vs-server span times. Resync to the Mac.
 	podman machine ssh "sudo -n date -u -s @$$(date -u +%s) >/dev/null && date -u +%FT%TZ"
+
+# ---- Dashboards, SLOs, alerting (Phases 6-7) ----
+.PHONY: dashboards dashboards-up dash-check slo-up slo-ui alertsink-up obs-forward
+dashboards: ## Render Grafana dashboards from Python into deploy/dashboards/generated
+	python3 deploy/dashboards/src/build.py
+
+dashboards-up: dashboards ## Apply them (Grafana's sidecar loads ConfigMaps labelled grafana_dashboard=1)
+	kubectl apply -f deploy/dashboards/generated/
+
+dash-check: ## Execute every panel query against Prometheus/Loki/Tempo. Needs `make obs-forward`
+	python3 scripts/check-dashboard.py crevane-red service=gateway
+	python3 scripts/check-dashboard.py crevane-k8s-use namespace=crevane
+	python3 scripts/check-dashboard.py crevane-kafka group=worker-activity
+	python3 scripts/check-dashboard.py crevane-data
+	python3 scripts/check-dashboard.py crevane-llm 'model=.*'
+	python3 scripts/check-dashboard.py crevane-web
+	python3 scripts/check-dashboard.py crevane-slo
+
+slo-up: ## Pyrra (controller + UI) and the SLO objects. Alertmanager routing is part of `make obs-up`.
+	kubectl apply --server-side -f deploy/slo/00-crd.yaml
+	kubectl apply -f deploy/slo/10-pyrra.yaml -f deploy/slo/20-slos.yaml
+
+slo-ui: ## Pyrra UI with per-SLO error-budget graphs: http://localhost:9099
+	kubectl -n observability port-forward svc/pyrra-api 9099:9099
+
+alertsink-up: ## Local Alertmanager webhook receiver
+	podman build -q --build-arg SERVICE=alertsink --build-arg VERSION=0.1.0 -t crevane/alertsink:0.1.0 .
+	podman save -o /tmp/crevane-alertsink.tar localhost/crevane/alertsink:0.1.0 && kind load image-archive /tmp/crevane-alertsink.tar --name kind && rm -f /tmp/crevane-alertsink.tar
+	helm upgrade --install alertsink $(CHART) -n observability -f deploy/helm/values/local/alertsink.yaml
+
+obs-forward: ## Prometheus :19090, Loki :13100, Tempo :13200 for dash-check and ad-hoc queries
+	scripts/pf.sh observability kps-prometheus 19090:9090 /-/ready
+	scripts/pf.sh observability loki 13100:3100 /ready
+	scripts/pf.sh observability tempo 13200:3200 /ready
