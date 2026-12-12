@@ -1,0 +1,152 @@
+# Service Level Objectives. Each SLO is a CRD that Pyrra expands into recording rules and multi-window multi-burn-rate alerts.
+#
+# How to read the alerting this generates. For a 99.5% / 28d SLO the error budget is 0.5%. "Burn rate" = how many times faster than
+# sustainable the budget is being spent (1.0 = exactly exhausted at the end of the window). Pyrra emits four multi-window alerts
+# (verified against the generated PrometheusRule, see docs/learning/phase7-slos.md):
+#   burn 14 over 1h  AND 5m   -> 2% of the budget gone in an hour      -> PAGE   (critical, for 2m)
+#   burn  7 over 6h  AND 30m  -> 10% of the budget gone in 6 hours     -> PAGE   (critical, for 15m)
+#   burn  2 over 1d  AND 2h   -> 7% of the budget gone in a day        -> TICKET (warning,  for 1h)
+#   burn  1 over 4d  AND 6h   -> on track to spend exactly the budget  -> TICKET (warning,  for 3h)
+# Both windows must breach: the LONG window proves it is real (not a blip), the SHORT window makes the alert RESET quickly
+# once the problem is fixed instead of staying red for hours.
+#
+# Targets are chosen from what users notice, not from what we currently achieve. Every `le`/threshold matches an
+# existing histogram bucket boundary, so the latency SLI is exact rather than interpolated.
+#
+# NOTE on windows: 28d is the standard, but this lab cluster has minutes of history. Pyrra computes the budget over whatever
+# data exists, so the dashboards populate immediately; drills (Phase 8) use the same objects.
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: gateway-availability
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: platform, tier: critical}
+spec:
+  description: "Share of API requests served without a server-side failure. 4xx are the caller's problem and do not count."
+  target: "99.5"
+  window: 28d
+  indicator:
+    ratio:
+      errors: {metric: 'http_server_request_duration_seconds_count{job="crevane/gateway", http_response_status_code=~"5..", http_route=~"/api/v1/.*"}'}
+      total: {metric: 'http_server_request_duration_seconds_count{job="crevane/gateway", http_route=~"/api/v1/.*"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: gateway-latency
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: platform, tier: critical}
+spec:
+  description: "95% of API requests complete in under 500ms (measured at the gateway, so it includes every hop behind it)."
+  target: "95"
+  window: 28d
+  indicator:
+    latency:
+      success: {metric: 'http_server_request_duration_seconds_bucket{job="crevane/gateway", http_route=~"/api/v1/.*", le="0.5"}'}
+      total: {metric: 'http_server_request_duration_seconds_count{job="crevane/gateway", http_route=~"/api/v1/.*"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: pipeline-availability
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: crm, tier: critical}
+spec:
+  description: "Deals and leads API: the revenue-critical path. Stricter than the edge because there is no excuse for failures here."
+  target: "99.9"
+  window: 28d
+  indicator:
+    ratio:
+      errors: {metric: 'http_server_request_duration_seconds_count{job="crevane/pipeline", http_response_status_code=~"5.."}'}
+      total: {metric: 'http_server_request_duration_seconds_count{job="crevane/pipeline"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: pipeline-latency
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: crm, tier: critical}
+spec:
+  description: "99% of pipeline requests under 250ms."
+  target: "99"
+  window: 28d
+  indicator:
+    latency:
+      success: {metric: 'http_server_request_duration_seconds_bucket{job="crevane/pipeline", le="0.25"}'}
+      total: {metric: 'http_server_request_duration_seconds_count{job="crevane/pipeline"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: event-freshness
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: platform, tier: standard}
+spec:
+  description: "Async pipeline freshness: 99% of domain events are processed within 5 seconds of being created. This is what a user feels as 'the dashboard is stale'."
+  target: "99"
+  window: 28d
+  indicator:
+    latency:
+      success: {metric: 'crevane_consumer_event_age_seconds_bucket{group="worker-activity", le="5"}'}
+      total: {metric: 'crevane_consumer_event_age_seconds_count{group="worker-activity"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: event-processing-success
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: platform, tier: standard}
+spec:
+  description: "Events handled without being dead-lettered. Poison messages and exhausted retries count against the budget."
+  target: "99.5"
+  window: 28d
+  indicator:
+    ratio:
+      errors: {metric: 'crevane_consumer_records_total{group="worker-activity", result!="ok"}'}
+      total: {metric: 'crevane_consumer_records_total{group="worker-activity"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: copilot-availability
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: ai, tier: standard}
+spec:
+  description: "AI copilot requests that complete without a server failure. Looser than core APIs: it depends on an external LLM provider."
+  target: "99"
+  window: 28d
+  indicator:
+    ratio:
+      errors: {metric: 'http_server_duration_milliseconds_count{job="crevane/ai-orchestrator", http_target="/ai/chat", http_status_code=~"5.."}'}
+      total: {metric: 'http_server_duration_milliseconds_count{job="crevane/ai-orchestrator", http_target="/ai/chat"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: copilot-run-health
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: ai, tier: standard}
+spec:
+  description: "An agent run is healthy if it finishes normally: not stopped by the step/token guardrail, not errored. A quality SLO that a 200 status code would hide."
+  target: "97"
+  window: 28d
+  indicator:
+    ratio:
+      errors: {metric: 'crevane_agent_runs_total{outcome=~"step_limit|token_budget|error"}'}
+      total: {metric: 'crevane_agent_runs_total{outcome!="blocked"}'}
+---
+apiVersion: pyrra.dev/v1alpha1
+kind: ServiceLevelObjective
+metadata:
+  name: lead-scoring-quality
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: ai, tier: standard}
+spec:
+  description: "Leads that the AI scorer scored with a valid answer. invalid_output means the model returned something that failed schema validation."
+  target: "98"
+  window: 28d
+  indicator:
+    ratio:
+      errors: {metric: 'crevane_scorer_leads_total{result=~"invalid_output|retry_exhausted"}'}
+      total: {metric: 'crevane_scorer_leads_total{result!="skipped"}'}

@@ -1,0 +1,104 @@
+# Pyrra v0.10.2: turns ServiceLevelObjective objects into Prometheus recording rules + multi-window multi-burn-rate alerts,
+# and serves a UI with error-budget graphs. Two components, both in `observability`:
+#   pyrra-kubernetes  controller: reconciles SLO objects -> PrometheusRule objects (needs RBAC for both)
+#   pyrra-api         UI + API: queries Prometheus to draw budgets, asks the controller for objective definitions
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pyrra-kubernetes, namespace: observability}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pyrra-api, namespace: observability}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: pyrra-kubernetes}
+rules:
+  - apiGroups: [monitoring.coreos.com]
+    resources: [prometheusrules]
+    verbs: [create, delete, get, list, patch, update, watch]
+  - apiGroups: [monitoring.coreos.com]
+    resources: [prometheusrules/status]
+    verbs: [get]
+  - apiGroups: [pyrra.dev]
+    resources: [servicelevelobjectives]
+    verbs: [create, delete, get, list, patch, update, watch]
+  - apiGroups: [pyrra.dev]
+    resources: [servicelevelobjectives/status]
+    verbs: [get, patch, update]
+  - apiGroups: [pyrra.dev]
+    resources: [servicelevelobjectives/finalizers]
+    verbs: [update]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: pyrra-kubernetes}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: pyrra-kubernetes}
+subjects: [{kind: ServiceAccount, name: pyrra-kubernetes, namespace: observability}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pyrra-kubernetes
+  namespace: observability
+  labels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: kubernetes}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: kubernetes}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: kubernetes}
+    spec:
+      serviceAccountName: pyrra-kubernetes
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: pyrra
+          image: ghcr.io/pyrra-dev/pyrra:v0.10.2
+          args: [kubernetes]
+          ports: [{containerPort: 9099, name: http}, {containerPort: 9443, name: webhooks}]
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 96Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pyrra-kubernetes, namespace: observability}
+spec:
+  selector: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: kubernetes}
+  ports: [{name: http, port: 9099, targetPort: 9099}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pyrra-api
+  namespace: observability
+  labels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: api}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: api}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: api}
+    spec:
+      serviceAccountName: pyrra-api
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: pyrra
+          image: ghcr.io/pyrra-dev/pyrra:v0.10.2
+          args:
+            - api
+            - --api-url=http://pyrra-kubernetes.observability.svc:9099
+            - --prometheus-url=http://kps-prometheus.observability.svc:9090
+          ports: [{containerPort: 9099, name: http}]
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 96Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pyrra-api, namespace: observability, labels: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: api}}
+spec:
+  selector: {app.kubernetes.io/name: pyrra, app.kubernetes.io/component: api}
+  ports: [{name: http, port: 9099, targetPort: 9099}]
