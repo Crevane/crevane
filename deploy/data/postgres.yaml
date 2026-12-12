@@ -1,0 +1,96 @@
+# Local-only Postgres/Redis. On AWS these are replaced by RDS and ElastiCache (same DATABASE_URL/REDIS_URL contract).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: crevane
+  labels: {pod-security.kubernetes.io/enforce: restricted, pod-security.kubernetes.io/warn: restricted}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: postgres-admin, namespace: crevane}
+stringData: {POSTGRES_PASSWORD: local-dev-only-change-me}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: postgres-init, namespace: crevane}
+data:
+  init.sql: |
+    CREATE DATABASE gateway;
+    CREATE DATABASE accounts;
+    CREATE DATABASE pipeline;
+    CREATE DATABASE catalog;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: postgres, namespace: crevane}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      securityContext: {fsGroup: 70, runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          args: ["-c", "shared_preload_libraries=pg_stat_statements", "-c", "max_connections=100"]
+          ports: [{containerPort: 5432, name: pg}]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          envFrom: [{secretRef: {name: postgres-admin}}]
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 512Mi}}
+          readinessProbe: {exec: {command: [pg_isready, -U, postgres]}, periodSeconds: 5}
+          livenessProbe: {exec: {command: [pg_isready, -U, postgres]}, periodSeconds: 20, failureThreshold: 6}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap: {name: postgres-init}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: crevane}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432, name: pg}]
+---
+# Exporter: DB-level metrics (connections, locks, transactions, cache hit ratio) scraped by Prometheus.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres-exporter, namespace: crevane}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: postgres-exporter}}
+  template:
+    metadata: {labels: {app: postgres-exporter}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+          ports: [{containerPort: 9187, name: metrics}]
+          env:
+            - name: DATA_SOURCE_NAME
+              value: postgresql://postgres:local-dev-only-change-me@postgres.crevane:5432/postgres?sslmode=disable
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 64Mi}}
+          securityContext: {allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 65534, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres-exporter, namespace: crevane, labels: {app: postgres-exporter}}
+spec:
+  selector: {app: postgres-exporter}
+  ports: [{port: 9187, name: metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: postgres, namespace: crevane}
+spec:
+  selector: {matchLabels: {app: postgres-exporter}}
+  endpoints: [{port: metrics, interval: 30s}]

@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: redis, namespace: crevane}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+          ports: [{containerPort: 6379, name: redis}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 128Mi}}
+          readinessProbe: {exec: {command: [redis-cli, ping]}, periodSeconds: 5}
+          securityContext: {allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 999, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+        - name: exporter
+          image: oliver006/redis_exporter:v1.67.0-alpine
+          ports: [{containerPort: 9121, name: metrics}]
+          resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 48Mi}}
+          securityContext: {allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 59000, capabilities: {drop: [ALL]}, readOnlyRootFilesystem: true}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis, namespace: crevane, labels: {app: redis}}
+spec:
+  selector: {app: redis}
+  ports: [{port: 6379, name: redis}, {port: 9121, name: metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: redis, namespace: crevane}
+spec:
+  selector: {matchLabels: {app: redis}}
+  endpoints: [{port: metrics, interval: 30s}]
