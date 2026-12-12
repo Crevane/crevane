@@ -1,0 +1,192 @@
+"""Deterministic OpenAI-compatible mock LLM provider.
+
+LiteLLM routes the `mock-*` model aliases here, so the whole agent stack (tool calling, streaming, token accounting,
+budgets, retries/fallbacks) can be developed, load-tested and drilled without paying a provider.
+
+Behaviour is driven by the conversation, not randomness, so tests and incident drills are reproducible:
+  * If the last user message looks like a CRM question and no tool result is present yet -> respond with a tool call.
+  * If a tool result is present -> compose a short answer from it.
+  * Lead-scoring prompts (system prompt mentions SCORE_LEAD) -> JSON {"score": n, "status": ..., "reason": ...}.
+Faults (POST /admin/faults): latency_ms, error_rate, error_code, runaway_tools (always request another tool call
+=> an agent loop that burns tokens), truncate (cut the answer short).
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import random
+import re
+import time
+import uuid
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel
+
+app = FastAPI(title="mock-llm")
+
+
+class Faults(BaseModel):
+    latency_ms: int = 0
+    error_rate: float = 0.0
+    error_code: int = 500
+    runaway_tools: bool = False
+    truncate: bool = False
+
+
+_faults = Faults()
+
+
+def _tokens(text: str) -> int:
+    return max(1, len(text) // 4)
+
+
+def _text_of(content: Any) -> str:
+    if isinstance(content, list):
+        return " ".join(p.get("text", "") for p in content if isinstance(p, dict))
+    return content or ""
+
+
+TOOL_RULES: list[tuple[re.Pattern[str], str, dict[str, Any]]] = [
+    (re.compile(r"\b(pipeline|forecast|revenue|stage|deals? (summary|total))\b", re.I), "pipeline_summary", {}),
+    (re.compile(r"\b(search|find|look ?up|show|list)\b.*\b(account|company|customer)s?\b", re.I), "search_accounts", {}),
+    (re.compile(r"\b(activity|activities|timeline|recent|what happened)\b", re.I), "recent_activity", {}),
+    (re.compile(r"\b(deals?|opportunit)", re.I), "list_deals", {}),
+    (re.compile(r"\b(policy|how do i|how to|playbook|guideline|best practice|process)\b", re.I), "search_knowledge", {}),
+]
+
+
+def _query_arg(user_text: str) -> str:
+    m = re.search(r"(?:for|named|called|about)\s+([A-Za-z0-9 .&'-]{2,40})", user_text)
+    return (m.group(1).strip() if m else user_text[:60]).rstrip("?.! ")
+
+
+def _decide(messages: list[dict], tools: list[dict] | None) -> dict:
+    """Return {'tool_calls': [...]} or {'content': str}."""
+    available = {t["function"]["name"] for t in (tools or []) if t.get("type") == "function"}
+    system = " ".join(_text_of(m.get("content")) for m in messages if m["role"] == "system")
+    user_msgs = [m for m in messages if m["role"] == "user"]
+    user_text = _text_of(user_msgs[-1].get("content")) if user_msgs else ""
+
+    if "SCORE_LEAD" in system:
+        h = int(hashlib.sha256(user_text.encode()).hexdigest(), 16)
+        score = 35 + h % 61
+        corp = bool(re.search(r"\b(corp|inc|ltd|llc|gmbh|group|systems)\b", user_text, re.I))
+        score = min(100, score + (8 if corp else 0))
+        status = "qualified" if score >= 60 else "new"
+        return {"content": json.dumps({"score": score, "status": status, "reason": "mock heuristic: company signal" if corp else "mock heuristic"})}
+
+    last = messages[-1] if messages else {}
+    tool_results = [m for m in messages if m["role"] == "tool"]
+    if _faults.runaway_tools and available:
+        name = sorted(available)[0]
+        return {"tool_calls": [{"name": name, "args": {}}]}
+    if tool_results and last["role"] == "tool":
+        return {"content": _compose(tool_results, user_text)}
+    if available:
+        for pat, name, args in TOOL_RULES:
+            if name in available and pat.search(user_text):
+                a = dict(args)
+                if name == "search_accounts":
+                    a["query"] = _query_arg(user_text)
+                if name == "search_knowledge":
+                    a["query"] = user_text[:200]
+                if name == "list_deals" and re.search(r"\b(won|lost|negotiation|proposal|prospecting|qualification)\b", user_text, re.I):
+                    a["stage"] = re.search(r"\b(won|lost|negotiation|proposal|prospecting|qualification)\b", user_text, re.I).group(1).lower()
+                return {"tool_calls": [{"name": name, "args": a}]}
+    return {"content": "I can help with accounts, deals, the pipeline, recent activity and sales playbooks. What would you like to know?"}
+
+
+def _compose(tool_results: list[dict], user_text: str) -> str:
+    parts = []
+    for m in tool_results[-2:]:
+        txt = _text_of(m.get("content"))
+        parts.append(txt if len(txt) < 600 else txt[:600] + " ...")
+    body = "\n".join(parts)
+    return f"Here is what I found for \"{user_text[:80]}\":\n{body}\n\n(answer generated by the mock model)"
+
+
+def _usage(messages: list[dict], completion: str) -> dict:
+    prompt = sum(_tokens(json.dumps(m)) for m in messages)
+    comp = _tokens(completion)
+    return {"prompt_tokens": prompt, "completion_tokens": comp, "total_tokens": prompt + comp}
+
+
+async def _inject() -> None:
+    if _faults.latency_ms:
+        await asyncio.sleep(_faults.latency_ms / 1000)
+    if _faults.error_rate and random.random() < _faults.error_rate:
+        raise HTTPException(_faults.error_code, {"error": {"message": "mock provider fault injected", "type": "mock_fault"}})
+
+
+@app.get("/healthz")
+async def healthz() -> dict:
+    return {"ok": True}
+
+
+@app.get("/admin/faults")
+async def get_faults() -> Faults:
+    return _faults
+
+
+@app.post("/admin/faults")
+async def set_faults(f: Faults) -> Faults:
+    global _faults
+    _faults = f
+    return _faults
+
+
+@app.get("/v1/models")
+async def models() -> dict:
+    return {"object": "list", "data": [{"id": "mock-fast", "object": "model"}, {"id": "mock-smart", "object": "model"}]}
+
+
+@app.post("/v1/chat/completions")
+async def chat(req: Request):
+    body = await req.json()
+    await _inject()
+    messages = body.get("messages", [])
+    decision = _decide(messages, body.get("tools"))
+    model = body.get("model", "mock-fast")
+    cid, created = f"chatcmpl-{uuid.uuid4().hex[:24]}", int(time.time())
+
+    if "tool_calls" in decision:
+        calls = [{"id": f"call_{uuid.uuid4().hex[:12]}", "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["args"])}}
+                 for c in decision["tool_calls"]]
+        message: dict = {"role": "assistant", "content": None, "tool_calls": calls}
+        finish, completion = "tool_calls", json.dumps(calls)
+    else:
+        text = decision["content"]
+        if _faults.truncate:
+            text = text[: max(10, len(text) // 3)]
+        message, finish, completion = {"role": "assistant", "content": text}, ("length" if _faults.truncate else "stop"), text
+    usage = _usage(messages, completion)
+
+    if body.get("stream"):
+        async def gen():
+            def chunk(delta: dict, fin: str | None = None, usage_: dict | None = None) -> str:
+                d = {"id": cid, "object": "chat.completion.chunk", "created": created, "model": model,
+                     "choices": [{"index": 0, "delta": delta, "finish_reason": fin}]}
+                if usage_:
+                    d["usage"] = usage_
+                return f"data: {json.dumps(d)}\n\n"
+
+            yield chunk({"role": "assistant", "content": ""})
+            if "tool_calls" in message:
+                yield chunk({"tool_calls": [{"index": i, **c} for i, c in enumerate(message["tool_calls"])]})
+            else:
+                for w in re.findall(r"\S+\s*", message["content"]):
+                    await asyncio.sleep(0.015)
+                    yield chunk({"content": w})
+            yield chunk({}, finish)
+            if (body.get("stream_options") or {}).get("include_usage"):
+                d = {"id": cid, "object": "chat.completion.chunk", "created": created, "model": model, "choices": [], "usage": usage}
+                yield f"data: {json.dumps(d)}\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    return JSONResponse({"id": cid, "object": "chat.completion", "created": created, "model": model,
+                         "choices": [{"index": 0, "message": message, "finish_reason": finish}], "usage": usage})
