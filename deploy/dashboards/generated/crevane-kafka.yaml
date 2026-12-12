@@ -1,0 +1,1108 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dash-crevane-kafka
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: crevane
+  annotations:
+    grafana_folder: "Crevane"
+data:
+  crevane-kafka.json: |
+    {
+     "uid": "crevane-kafka",
+     "title": "Crevane / Kafka & async pipeline",
+     "description": "Consumer lag, event freshness, outbox, DLQ and broker health.",
+     "tags": [
+      "crevane",
+      "kafka",
+      "async"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "30s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "templating": {
+      "list": [
+       {
+        "name": "group",
+        "label": "Consumer group",
+        "type": "query",
+        "datasource": {
+         "type": "prometheus",
+         "uid": "prometheus"
+        },
+        "query": {
+         "query": "label_values(crevane_consumer_lag, group)",
+         "refId": "group-q"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "sort": 1,
+        "regex": "",
+        "allValue": ".*",
+        "current": {
+         "selected": true,
+         "text": "All",
+         "value": "$__all"
+        }
+       }
+      ]
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+       }
+      ]
+     },
+     "links": [],
+     "panels": [
+      {
+       "id": 42,
+       "type": "text",
+       "title": "What matters",
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+       },
+       "options": {
+        "mode": "markdown",
+        "content": "**Lag** says how far behind a consumer is; **event age** says how stale users' data is (the SLI). A consumer can have zero lag and still be stuck on an empty topic, and a busy consumer can have lag but fresh data: read them together. Produced vs consumed rate tells you which side of the queue is the bottleneck."
+       }
+      },
+      {
+       "id": 43,
+       "type": "row",
+       "title": "Consumer health: is the async pipeline keeping up?",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 44,
+       "type": "stat",
+       "title": "Total consumer lag",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(crevane_consumer_lag{group=~\"$group\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 50
+           },
+           {
+            "color": "red",
+            "value": 500
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 45,
+       "type": "stat",
+       "title": "Event age p95",
+       "description": "Time from event creation to consumption. This is what the user feels.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_consumer_event_age_seconds_bucket{group=~\"$group\"}[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 5
+           },
+           {
+            "color": "red",
+            "value": 30
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 46,
+       "type": "stat",
+       "title": "Dead-lettered (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(crevane_consumer_dead_lettered_total{group=~\"$group\"}[1h])) or vector(0)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           },
+           {
+            "color": "red",
+            "value": 10
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 47,
+       "type": "stat",
+       "title": "Outbox backlog",
+       "description": "Committed-but-unpublished events. Growing = the relay or broker is down; data is safe in Postgres.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(crevane_outbox_pending)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 20
+           },
+           {
+            "color": "red",
+            "value": 200
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 48,
+       "type": "stat",
+       "title": "Outbox publish delay p95",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_outbox_publish_delay_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 49,
+       "type": "stat",
+       "title": "Workers busy",
+       "description": "Partitions being processed now. Pinned at the worker count = saturated consumer: scale out.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(crevane_consumer_inflight)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 50,
+       "type": "timeseries",
+       "title": "Lag by topic",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (topic) (crevane_consumer_lag{group=~\"$group\"})",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 51,
+       "type": "timeseries",
+       "title": "Records by result",
+       "description": "ok / retry_exhausted / permanent. Anything but ok deserves a look.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (result) (rate(crevane_consumer_records_total{group=~\"$group\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 52,
+       "type": "timeseries",
+       "title": "Retries and dead-letters",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(crevane_consumer_retries_total{group=~\"$group\"}[$__rate_interval])) or vector(0)",
+         "legendFormat": "retries/s",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(crevane_consumer_dead_lettered_total{group=~\"$group\"}[$__rate_interval])) or vector(0)",
+         "legendFormat": "DLQ/s",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 53,
+       "type": "timeseries",
+       "title": "Handler duration percentiles",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(crevane_consumer_process_duration_seconds_bucket{group=~\"$group\"}[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_consumer_process_duration_seconds_bucket{group=~\"$group\"}[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le) (rate(crevane_consumer_process_duration_seconds_bucket{group=~\"$group\"}[$__rate_interval])))",
+         "legendFormat": "p99",
+         "refId": "C",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 54,
+       "type": "timeseries",
+       "title": "Event age percentiles",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.5, sum by (le) (rate(crevane_consumer_event_age_seconds_bucket{group=~\"$group\"}[$__rate_interval])))",
+         "legendFormat": "p50",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le) (rate(crevane_consumer_event_age_seconds_bucket{group=~\"$group\"}[$__rate_interval])))",
+         "legendFormat": "p95",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 55,
+       "type": "timeseries",
+       "title": "Outbox backlog and publish rate",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (job) (crevane_outbox_pending)",
+         "legendFormat": "pending {{job}}",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (job) (rate(crevane_outbox_published_total[$__rate_interval]))",
+         "legendFormat": "published/s {{job}}",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 56,
+       "type": "row",
+       "title": "Broker (Redpanda)",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 57,
+       "type": "timeseries",
+       "title": "Produced vs fetched (records/s)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (redpanda_topic) (rate(redpanda_kafka_records_produced_total{redpanda_topic=~\"crm.*\"}[$__rate_interval]))",
+         "legendFormat": "produced {{redpanda_topic}}",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (redpanda_topic) (rate(redpanda_kafka_records_fetched_total{redpanda_topic=~\"crm.*\"}[$__rate_interval]))",
+         "legendFormat": "fetched {{redpanda_topic}}",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 58,
+       "type": "timeseries",
+       "title": "Request latency by handler (p99)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.99, sum by (le, handler) (rate(redpanda_kafka_handler_latency_seconds_bucket[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 59,
+       "type": "timeseries",
+       "title": "Unavailable partitions",
+       "description": "Anything > 0 means data is unreachable.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(redpanda_cluster_unavailable_partitions)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 60,
+       "type": "timeseries",
+       "title": "Redpanda CPU busy",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(redpanda_cpu_busy_seconds_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 33,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 61,
+       "type": "table",
+       "title": "Slow or failed consumer spans (Tempo)",
+       "description": "",
+       "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "tempo",
+          "uid": "tempo"
+         },
+         "queryType": "traceql",
+         "query": "{ span.messaging.system = \"kafka\" && (status = error || duration > 500ms) }",
+         "refId": "A",
+         "limit": 20,
+         "tableType": "traces"
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 33,
+        "w": 8,
+        "h": 8
+       }
+      }
+     ]
+    }
