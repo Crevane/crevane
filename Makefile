@@ -30,3 +30,40 @@ grafana: ## http://localhost:3000 (admin/admin)
 
 prometheus: ## http://localhost:9090
 	kubectl -n $(OBS_NS) port-forward svc/kps-prometheus 9090:9090
+
+# ---- Go services (Phase 2) ----
+SERVICES := gateway accounts pipeline catalog
+VERSION ?= 0.1.0
+CHART := deploy/helm/crevane-service
+
+.PHONY: test lint build-% load-% deploy-% data-up svc-build svc-load svc-up svc-down gw-forward traffic
+test:
+	go vet ./... && go test ./... -race -count=1
+
+build-%:
+	podman build -q --build-arg SERVICE=$* --build-arg VERSION=$(VERSION) -t crevane/$*:$(VERSION) .
+
+load-%: ## Load a locally built image into the kind node
+	podman save -o /tmp/crevane-$*.tar localhost/crevane/$*:$(VERSION) && kind load image-archive /tmp/crevane-$*.tar --name kind && rm -f /tmp/crevane-$*.tar
+
+deploy-%:
+	helm upgrade --install $* $(CHART) -n crevane -f deploy/helm/values/local/$*.yaml
+
+data-up: ## Postgres + Redis (+exporters). Secrets are created by `make secrets`.
+	kubectl apply -f deploy/data/postgres.yaml -f deploy/data/redis.yaml
+
+secrets: ## Local-only secrets (never committed). Idempotent; keeps an existing JWT secret.
+	kubectl -n crevane get secret crevane-jwt >/dev/null 2>&1 || kubectl -n crevane create secret generic crevane-jwt --from-literal=secret="$$(openssl rand -hex 32)"
+	kubectl -n crevane create secret generic crevane-redis --from-literal=url="redis://redis.crevane:6379/0" --dry-run=client -o yaml | kubectl apply -f -
+	for s in $(SERVICES); do kubectl -n crevane create secret generic db-$$s --from-literal=url="postgres://postgres:local-dev-only-change-me@postgres.crevane:5432/$$s?sslmode=disable" --dry-run=client -o yaml | kubectl apply -f -; done
+
+svc-build: ; $(foreach s,$(SERVICES),$(MAKE) build-$(s) &&) true
+svc-load:  ; $(foreach s,$(SERVICES),$(MAKE) load-$(s) &&) true
+svc-up:    ; $(foreach s,$(SERVICES),$(MAKE) deploy-$(s) &&) true
+svc-down:  ; -helm uninstall $(SERVICES) -n crevane
+
+gw-forward: ## http://localhost:18080 -> gateway
+	kubectl -n crevane port-forward svc/gateway 18080:80
+
+traffic: ## 60s of synthetic CRM traffic (needs gw-forward)
+	scripts/traffic.sh 60
