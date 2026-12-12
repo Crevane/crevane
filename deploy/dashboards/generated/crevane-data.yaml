@@ -1,0 +1,1264 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dash-crevane-data
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: crevane
+  annotations:
+    grafana_folder: "Crevane"
+data:
+  crevane-data.json: |
+    {
+     "uid": "crevane-data",
+     "title": "Crevane / Postgres & Redis",
+     "description": "Database and cache health, including client-side pool saturation.",
+     "tags": [
+      "crevane",
+      "postgres",
+      "redis"
+     ],
+     "timezone": "browser",
+     "schemaVersion": 39,
+     "version": 1,
+     "editable": true,
+     "graphTooltip": 1,
+     "refresh": "30s",
+     "time": {
+      "from": "now-1h",
+      "to": "now"
+     },
+     "templating": {
+      "list": []
+     },
+     "annotations": {
+      "list": [
+       {
+        "builtIn": 1,
+        "datasource": {
+         "type": "grafana",
+         "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+       }
+      ]
+     },
+     "links": [],
+     "panels": [
+      {
+       "id": 62,
+       "type": "row",
+       "title": "Postgres",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 63,
+       "type": "stat",
+       "title": "Connections",
+       "description": "Server-side connections across all databases (limit is max_connections=100).",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(pg_stat_activity_count)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 64,
+       "type": "stat",
+       "title": "Cache hit ratio",
+       "description": "Below ~97% the working set no longer fits in memory.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(pg_stat_database_blks_hit) / (sum(pg_stat_database_blks_hit) + sum(pg_stat_database_blks_read))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.9
+           },
+           {
+            "color": "green",
+            "value": 0.97
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 65,
+       "type": "stat",
+       "title": "Deadlocks (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(increase(pg_stat_database_deadlocks[1h]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "red",
+            "value": 1
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 66,
+       "type": "stat",
+       "title": "Transactions/s",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(pg_stat_database_xact_commit[$__rate_interval])) + sum(rate(pg_stat_database_xact_rollback[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 67,
+       "type": "stat",
+       "title": "Rollback ratio",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(pg_stat_database_xact_rollback[$__rate_interval])) / (sum(rate(pg_stat_database_xact_commit[$__rate_interval])) + sum(rate(pg_stat_database_xact_rollback[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.02
+           },
+           {
+            "color": "red",
+            "value": 0.1
+           }
+          ]
+         },
+         "decimals": 2
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 68,
+       "type": "stat",
+       "title": "Oldest xact (s)",
+       "description": "A long-open transaction blocks vacuum and holds locks.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max(pg_stat_activity_max_tx_duration)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 30
+           },
+           {
+            "color": "red",
+            "value": 300
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 69,
+       "type": "timeseries",
+       "title": "Connections by database",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (datname) (pg_stat_activity_count)",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 70,
+       "type": "timeseries",
+       "title": "Row operations",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(pg_stat_database_tup_returned[$__rate_interval]))",
+         "legendFormat": "returned",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(pg_stat_database_tup_inserted[$__rate_interval]))",
+         "legendFormat": "inserted",
+         "refId": "B",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(pg_stat_database_tup_updated[$__rate_interval]))",
+         "legendFormat": "updated",
+         "refId": "C",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(pg_stat_database_tup_deleted[$__rate_interval]))",
+         "legendFormat": "deleted",
+         "refId": "D",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 71,
+       "type": "timeseries",
+       "title": "App connection pools (acquired / max)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (job) (pgxpool_acquired_connections)",
+         "legendFormat": "{{job}} in use",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "max by (job) (pgxpool_max_connections)",
+         "legendFormat": "{{job}} max",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 72,
+       "type": "timeseries",
+       "title": "Pool wait time (s per s)",
+       "description": "The leading indicator of connection-pool exhaustion.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (job) (rate(pgxpool_empty_acquire_wait_time_nanoseconds_total[$__rate_interval])) / 1e9",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 73,
+       "type": "timeseries",
+       "title": "Query span duration p95 by service (traces)",
+       "description": "From Tempo service graphs: how long each service's calls to Postgres take.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "histogram_quantile(0.95, sum by (le, client) (rate(traces_service_graph_request_client_seconds_bucket{server=\"postgres.crevane\"}[$__rate_interval])))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "s",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 74,
+       "type": "row",
+       "title": "Redis",
+       "collapsed": false,
+       "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+       },
+       "panels": []
+      },
+      {
+       "id": 75,
+       "type": "stat",
+       "title": "Hit ratio (cache)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum(rate(crevane_cache_requests_total{result=\"hit\"}[$__rate_interval])) / sum(rate(crevane_cache_requests_total{result=~\"hit|miss\"}[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "red",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.5
+           },
+           {
+            "color": "green",
+            "value": 0.8
+           }
+          ]
+         },
+         "decimals": 1
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 76,
+       "type": "stat",
+       "title": "Memory used",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "redis_memory_used_bytes",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 4,
+        "y": 22,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 77,
+       "type": "stat",
+       "title": "Memory vs maxmemory",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "redis_memory_used_bytes / redis_memory_max_bytes",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 22,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "percentunit",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 0.8
+           },
+           {
+            "color": "red",
+            "value": 0.95
+           }
+          ]
+         },
+         "decimals": 0
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 78,
+       "type": "stat",
+       "title": "Evicted keys (1h)",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "increase(redis_evicted_keys_total[1h])",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           },
+           {
+            "color": "orange",
+            "value": 1
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 79,
+       "type": "stat",
+       "title": "Clients",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "redis_connected_clients",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 22,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "short",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 80,
+       "type": "stat",
+       "title": "Ops/s",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "rate(redis_commands_processed_total[$__rate_interval])",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": true
+        }
+       ],
+       "gridPos": {
+        "x": 20,
+        "y": 22,
+        "w": 4,
+        "h": 4
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "thresholds": {
+          "mode": "absolute",
+          "steps": [
+           {
+            "color": "green",
+            "value": null
+           }
+          ]
+         },
+         "decimals": null
+        },
+        "overrides": []
+       },
+       "options": {
+        "reduceOptions": {
+         "calcs": [
+          "lastNotNull"
+         ]
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value"
+       }
+      },
+      {
+       "id": 81,
+       "type": "timeseries",
+       "title": "Cache lookups by result",
+       "description": "hit / miss / error. 'error' means Redis failed and we degraded to the database.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (result) (rate(crevane_cache_requests_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 18,
+          "showPoints": "never",
+          "spanNulls": true,
+          "stacking": {
+           "mode": "normal"
+          }
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 82,
+       "type": "timeseries",
+       "title": "Rate-limit decisions",
+       "description": "allowed / limited / error_fail_open.",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "sum by (result) (rate(crevane_ratelimit_decisions_total[$__rate_interval]))",
+         "legendFormat": "",
+         "refId": "A",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "ops",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      },
+      {
+       "id": 83,
+       "type": "timeseries",
+       "title": "Redis memory and evictions",
+       "description": "",
+       "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+       },
+       "targets": [
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "redis_memory_used_bytes",
+         "legendFormat": "used",
+         "refId": "A",
+         "instant": false
+        },
+        {
+         "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+         },
+         "expr": "rate(redis_evicted_keys_total[$__rate_interval]) * 1e6",
+         "legendFormat": "evictions (scaled)",
+         "refId": "B",
+         "instant": false
+        }
+       ],
+       "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 8
+       },
+       "fieldConfig": {
+        "defaults": {
+         "unit": "bytes",
+         "custom": {
+          "lineWidth": 2,
+          "fillOpacity": 8,
+          "showPoints": "never",
+          "spanNulls": true
+         }
+        },
+        "overrides": []
+       },
+       "options": {
+        "legend": {
+         "displayMode": "table",
+         "placement": "bottom",
+         "calcs": [
+          "lastNotNull",
+          "max"
+         ]
+        },
+        "tooltip": {
+         "mode": "multi",
+         "sort": "desc"
+        }
+       }
+      }
+     ]
+    }
