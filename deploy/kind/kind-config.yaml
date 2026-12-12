@@ -1,0 +1,16 @@
+# For FRESH clusters (`kind create cluster --config deploy/kind/kind-config.yaml --name crevane`):
+# publishes the ingress controller on localhost:8080/8443. An already-running cluster cannot add port mappings,
+# so the existing one uses `make web-forward` (port-forward to the ingress controller) with identical routing.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - {containerPort: 80, hostPort: 8080, protocol: TCP}
+      - {containerPort: 443, hostPort: 8443, protocol: TCP}
