@@ -32,8 +32,8 @@ prometheus: ## http://localhost:9090
 	kubectl -n $(OBS_NS) port-forward svc/kps-prometheus 9090:9090
 
 # ---- Go services (Phase 2) ----
-SERVICES := gateway accounts pipeline catalog
-VERSION ?= 0.1.0
+SERVICES := gateway accounts pipeline catalog worker
+VERSION ?= 0.2.0
 CHART := deploy/helm/crevane-service
 
 .PHONY: test lint build-% load-% deploy-% data-up svc-build svc-load svc-up svc-down gw-forward traffic
@@ -49,8 +49,8 @@ load-%: ## Load a locally built image into the kind node
 deploy-%:
 	helm upgrade --install $* $(CHART) -n crevane -f deploy/helm/values/local/$*.yaml
 
-data-up: ## Postgres + Redis (+exporters). Secrets are created by `make secrets`.
-	kubectl apply -f deploy/data/postgres.yaml -f deploy/data/redis.yaml
+data-up: ## Postgres + Redis + Redpanda (+exporters). Secrets are created by `make secrets`.
+	kubectl apply -f deploy/data/postgres.yaml -f deploy/data/redis.yaml -f deploy/data/redpanda.yaml
 
 secrets: ## Local-only secrets (never committed). Idempotent; keeps an existing JWT secret.
 	kubectl -n crevane get secret crevane-jwt >/dev/null 2>&1 || kubectl -n crevane create secret generic crevane-jwt --from-literal=secret="$$(openssl rand -hex 32)"
