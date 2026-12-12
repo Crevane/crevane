@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+	"github.com/twmb/franz-go/pkg/kgo"
 
 	"github.com/crevane/crevane/internal/platform/chaos"
 	"github.com/crevane/crevane/internal/platform/telemetry"
@@ -22,6 +24,7 @@ type Spec struct {
 	Name       string
 	NeedsDB    bool
 	NeedsRedis bool
+	NeedsKafka bool // creates Deps.Producer (idempotent, acks=all) from KAFKA_BROKERS
 	// Build wires routes. mux is the application mux; auth-protected routes are the service's concern.
 	Build func(ctx context.Context, d *Deps, mux *http.ServeMux) error
 }
@@ -32,6 +35,17 @@ type Deps struct {
 	Redis     *redis.Client
 	JWTSecret []byte
 	Chaos     *chaos.Injector
+	Producer  *kgo.Client
+
+	bg    sync.WaitGroup
+	bgCtx context.Context
+}
+
+// Go runs fn in the background for the life of the service. Shutdown waits (bounded) for it to return,
+// so consumers can finish in-flight records and commit offsets.
+func (d *Deps) Go(fn func(ctx context.Context)) {
+	d.bg.Add(1)
+	go func() { defer d.bg.Done(); fn(d.bgCtx) }()
 }
 
 func Run(s Spec) {

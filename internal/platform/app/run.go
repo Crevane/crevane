@@ -11,6 +11,7 @@ import (
 	"github.com/crevane/crevane/internal/platform/config"
 	"github.com/crevane/crevane/internal/platform/db"
 	"github.com/crevane/crevane/internal/platform/httpx"
+	"github.com/crevane/crevane/internal/platform/kafka"
 	"github.com/crevane/crevane/internal/platform/telemetry"
 )
 
@@ -31,7 +32,7 @@ func run(ctx context.Context, log *slog.Logger, s Spec) error {
 	if err != nil {
 		return err
 	}
-	d := &Deps{Log: log, JWTSecret: []byte(secret), Chaos: chaos.New(config.String("CHAOS_ENABLED", "false") == "true")}
+	d := &Deps{bgCtx: ctx, Log: log, JWTSecret: []byte(secret), Chaos: chaos.New(config.String("CHAOS_ENABLED", "false") == "true")}
 	var ready []func(context.Context) error
 
 	if s.NeedsDB {
@@ -59,12 +60,20 @@ func run(ctx context.Context, log *slog.Logger, s Spec) error {
 		ready = append(ready, func(c context.Context) error { return d.Redis.Ping(c).Err() })
 	}
 
+	if s.NeedsKafka {
+		d.Producer, err = kafka.NewProducer(kafka.Brokers("redpanda.crevane:9092"), s.Name)
+		if err != nil {
+			return err
+		}
+		defer d.Producer.Close()
+	}
+
 	mux := http.NewServeMux()
 	d.Chaos.Routes(mux)
 	if err := s.Build(ctx, d, mux); err != nil {
 		return err
 	}
-	return httpx.Serve(ctx, httpx.Options{
+	serveErr := httpx.Serve(ctx, httpx.Options{
 		Name:            s.Name,
 		Addr:            config.String("HTTP_ADDR", ":8080"),
 		Log:             log,
@@ -74,4 +83,13 @@ func run(ctx context.Context, log *slog.Logger, s Spec) error {
 		ShutdownTimeout: config.Duration("SHUTDOWN_TIMEOUT", 20*time.Second),
 		Middleware:      []func(http.Handler) http.Handler{d.Chaos.Middleware},
 	})
+	// ctx is cancelled by now; give background workers a bounded window to finish in-flight work.
+	done := make(chan struct{})
+	go func() { d.bg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(config.Duration("SHUTDOWN_TIMEOUT", 20*time.Second)):
+		log.Warn("background workers did not stop in time")
+	}
+	return serveErr
 }
