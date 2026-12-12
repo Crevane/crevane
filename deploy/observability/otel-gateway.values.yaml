@@ -20,6 +20,12 @@ config:
         grpc: {endpoint: "0.0.0.0:4317"}
         http: {endpoint: "0.0.0.0:4318"}
   processors:
+    # Keep only browser spans for the metrics path (bounds cardinality and cost).
+    filter/browser_only:
+      error_mode: ignore
+      traces:
+        span:
+          - 'resource.attributes["service.name"] != "web-browser"'
     memory_limiter: {check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 25}
     batch: {send_batch_size: 2048, timeout: 5s}
     tail_sampling:
@@ -30,6 +36,19 @@ config:
         - {name: slow, type: latency, latency: {threshold_ms: 1000}}
         - {name: llm-expensive, type: numeric_attribute, numeric_attribute: {key: gen_ai.usage.output_tokens, min_value: 1000}}
         - {name: baseline, type: probabilistic, probabilistic: {sampling_percentage: 25}}
+  # Unbiased browser RED/Web-Vitals metrics: computed from 100% of browser spans BEFORE tail sampling drops anything.
+  # (Tempo's own span-metrics would only see the sampled subset, skewed toward errors and slow traces.)
+  connectors:
+    span_metrics/web:
+      namespace: web.span
+      histogram:
+        explicit: {buckets: [10ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s]}
+      dimensions:
+        - {name: web_vital.name}
+        - {name: web_vital.rating}
+        - {name: url.path}
+      aggregation_temporality: AGGREGATION_TEMPORALITY_CUMULATIVE
+      metrics_flush_interval: 15s
   exporters:
     otlp_grpc/tempo: {endpoint: "tempo.observability:4317", tls: {insecure: true}}
     otlp_http/prometheus: {endpoint: "http://kps-prometheus.observability:9090/api/v1/otlp", tls: {insecure: true}}
@@ -42,5 +61,6 @@ config:
       metrics: {level: detailed, readers: [{pull: {exporter: {prometheus: {host: "0.0.0.0", port: 8888}}}}]}
     pipelines:
       traces: {receivers: [otlp], processors: [memory_limiter, tail_sampling, batch], exporters: [otlp_grpc/tempo]}
-      metrics: {receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_http/prometheus]}
+      traces/web-metrics: {receivers: [otlp], processors: [memory_limiter, filter/browser_only], exporters: [span_metrics/web]}
+      metrics: {receivers: [otlp, span_metrics/web], processors: [memory_limiter, batch], exporters: [otlp_http/prometheus]}
       logs: {receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_http/loki]}

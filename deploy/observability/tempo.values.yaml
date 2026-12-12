@@ -7,6 +7,10 @@ tempo:
   # Bound memory: cap per-trace size and ingestion burst so one noisy service cannot OOM the backend.
   overrides:
     defaults:
+      # Service graph only: Tempo sits AFTER tail sampling, so span-metrics here would be biased toward errors/slow traces.
+      # RED metrics come from the apps themselves (100% of traffic).
+      metrics_generator:
+        processors: [service-graphs]
       global: {max_bytes_per_trace: 5000000}
       ingestion: {rate_limit_bytes: 10000000, burst_size_bytes: 20000000}
   receivers:
