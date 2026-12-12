@@ -1,6 +1,6 @@
 # Crevane CRM - observability learning platform
 
-Status: Phase 3 done (Kafka/Redpanda, outbox, worker). See docs/learning/
+Status: Phase 4 done (AI: LangGraph copilot, lead scorer, LiteLLM gateway, pgvector RAG). See docs/learning/
 
 ## Telemetry flow
 app --OTLP--> otel-agent (DaemonSet: k8s metadata, container logs, kubelet metrics)
@@ -25,3 +25,9 @@ Requires podman machine with >= 8 GiB (`podman machine set --memory 8192`).
     kubectl apply -f deploy/data/redpanda.yaml   # Redpanda + topic job (make data-up does this)
     make svc-build svc-load svc-up               # includes worker; services need KAFKA_BROKERS
 Docs: docs/learning/phase3-async-kafka.md
+
+## AI layer (Phase 4)
+    make ai-secrets ai-data                  # pgvector Postgres + LiteLLM (mock model by default)
+    make ai-build ai-load ai-up              # build the Python image, load into kind, deploy mock-llm/orchestrator/scorer
+    make llm-real                            # optional: real Claude Haiku (export ANTHROPIC_API_KEY first)
+Docs: docs/learning/phase4-ai-agents.md. Ask the copilot: POST /api/v1/ai/chat (also /ai/chat/stream for SSE).
