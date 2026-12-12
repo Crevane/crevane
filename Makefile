@@ -106,3 +106,29 @@ llm-real: ## Switch agents to real Claude Haiku via LiteLLM. Needs ANTHROPIC_API
 llm-mock: ## Back to the free mock model (default)
 	helm upgrade --install ai-orchestrator $(CHART) -n crevane -f deploy/helm/values/local/ai-orchestrator.yaml --set image.tag=$(AI_VERSION)
 	helm upgrade --install ai-scorer $(CHART) -n crevane -f deploy/helm/values/local/ai-scorer.yaml --set image.tag=$(AI_VERSION)
+
+# ---- Frontend + ingress (Phase 5) ----
+WEB_VERSION ?= 0.1.3
+.PHONY: web-test web-build web-load web-up web-forward ingress-up
+web-test:
+	cd web && npx tsc --noEmit && npx eslint src && npx vitest run
+
+web-build:
+	podman build -q --build-arg APP_VERSION=$(WEB_VERSION) -t crevane/web:$(WEB_VERSION) web
+
+web-load:
+	podman save -o /tmp/crevane-web.tar localhost/crevane/web:$(WEB_VERSION) && kind load image-archive /tmp/crevane-web.tar --name kind && rm -f /tmp/crevane-web.tar
+
+web-up:
+	helm upgrade --install web $(CHART) -n crevane -f deploy/helm/values/local/web.yaml --set image.tag=$(WEB_VERSION)
+
+ingress-up: ## ingress-nginx (with OTel tracing) + the browser telemetry route
+	helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace --version 4.15.1 -f deploy/observability/ingress-nginx.values.yaml --wait
+	kubectl apply -f deploy/observability/otlp-ingress.yaml
+
+web-forward: ## http://localhost:8080 -> ingress. (A fresh cluster created with deploy/kind/kind-config.yaml maps 8080 natively.)
+	kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
+
+.PHONY: vm-clock-sync
+vm-clock-sync: ## Local only: the podman VM clock drifts while the Mac sleeps, skewing browser-vs-server span times. Resync to the Mac.
+	podman machine ssh "sudo -n date -u -s @$$(date -u +%s) >/dev/null && date -u +%FT%TZ"
