@@ -1,11 +1,12 @@
 name: gateway
 environment: local
-image: {repository: localhost/crevane/gateway, tag: "0.1.0", pullPolicy: Never}
+image: {repository: localhost/crevane/gateway, tag: "0.2.1", pullPolicy: Never}
 env:
   SEED_DEMO: "true"
   ACCOUNTS_URL: http://accounts.crevane
   PIPELINE_URL: http://pipeline.crevane
   CATALOG_URL: http://catalog.crevane
+  WORKER_URL: http://worker.crevane
   RATE_LIMIT_API_PER_MIN: "6000"
 envFromSecrets:
   - {name: JWT_SECRET, secret: crevane-jwt, key: secret}

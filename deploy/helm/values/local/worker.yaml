@@ -1,0 +1,14 @@
+name: worker
+environment: local
+image: {repository: localhost/crevane/worker, tag: "0.2.0", pullPolicy: Never}
+env:
+  KAFKA_BROKERS: redpanda.crevane:9092
+  CHAOS_ENABLED: "true"   # local/drill environments only
+envFromSecrets:
+  - {name: JWT_SECRET, secret: crevane-jwt, key: secret}
+  - {name: DATABASE_URL, secret: db-worker, key: url}
+otel:
+  extraResourceAttributes: "team=platform"
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {memory: 192Mi}

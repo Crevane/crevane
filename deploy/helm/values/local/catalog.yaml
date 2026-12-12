@@ -1,6 +1,6 @@
 name: catalog
 environment: local
-image: {repository: localhost/crevane/catalog, tag: "0.1.0", pullPolicy: Never}
+image: {repository: localhost/crevane/catalog, tag: "0.2.0", pullPolicy: Never}
 env: {}
 envFromSecrets:
   - {name: JWT_SECRET, secret: crevane-jwt, key: secret}
