@@ -12,11 +12,50 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
     storageSpec: {}
 alertmanager:
+  config:
+    # Routing philosophy: page only on symptoms that threaten an SLO (critical), ticket on slow burns (warning), and never page
+    # on causes (CPU, memory) by themselves. Grouping turns an incident into ONE notification instead of fifty.
+    global: {resolve_timeout: 5m}
+    route:
+      receiver: default
+      group_by: [alertname, slo]
+      group_wait: 30s        # wait to batch alerts that fire together
+      group_interval: 5m     # how often to send updates for a group that is already firing
+      repeat_interval: 4h    # re-notify while still firing
+      routes:
+        - receiver: "null"
+          matchers: ['alertname="Watchdog"']      # always-firing heartbeat; consumed by the dead-man's-switch, never sent to humans
+        - receiver: page
+          matchers: ['severity="critical"']
+          group_wait: 10s
+          repeat_interval: 1h
+          continue: false
+        - receiver: ticket
+          matchers: ['severity="warning"']
+          repeat_interval: 12h
+    receivers:
+      - name: "null"
+      - name: default
+        webhook_configs: [{url: "http://alertsink.observability/webhook", send_resolved: true}]
+      - name: page
+        webhook_configs: [{url: "http://alertsink.observability/webhook", send_resolved: true}]
+      - name: ticket
+        webhook_configs: [{url: "http://alertsink.observability/webhook", send_resolved: true}]
+    inhibit_rules:
+      # If the page-level burn alert for an SLO is firing, the slower ticket-level one for the SAME slo is redundant noise.
+      - source_matchers: ['severity="critical"']
+        target_matchers: ['severity="warning"']
+        equal: [alertname, slo]
+      # If a whole node/target is down, don't also alert on every symptom behind it.
+      - source_matchers: ['alertname="SLOMetricAbsent"']
+        target_matchers: ['alertname="ErrorBudgetBurn"']
+        equal: [slo]
   alertmanagerSpec:
     resources: {requests: {cpu: 10m, memory: 50Mi}, limits: {memory: 100Mi}}
 grafana:
   adminPassword: admin   # local only; AWS uses External Secrets
-  resources: {requests: {cpu: 50m, memory: 200Mi}, limits: {memory: 400Mi}}
+  resources: {requests: {cpu: 100m, memory: 300Mi}, limits: {memory: 700Mi}}
+  # Grafana 13 serves dashboards through its k8s-style API; with 9+ dashboards it needs real headroom (it was at 354/400Mi and timing out).
   sidecar:
     dashboards: {enabled: true, label: grafana_dashboard, searchNamespace: ALL}
     datasources: {enabled: true, defaultDatasourceEnabled: true}
