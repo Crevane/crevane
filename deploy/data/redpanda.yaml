@@ -1,0 +1,79 @@
+# Local single-node Redpanda (Kafka API). On AWS this is replaced by Amazon MSK; services only see KAFKA_BROKERS.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redpanda, namespace: crevane}
+spec:
+  serviceName: redpanda
+  replicas: 1
+  selector: {matchLabels: {app: redpanda}}
+  template:
+    metadata: {labels: {app: redpanda}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 101, runAsGroup: 101, fsGroup: 101, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: redpanda
+          image: docker.redpanda.com/redpandadata/redpanda:v25.3.18
+          args:
+            - redpanda
+            - start
+            - --mode=dev-container
+            - --smp=1
+            - --memory=512M
+            - --reserve-memory=0M
+            - --overprovisioned
+            - --node-id=0
+            - --kafka-addr=0.0.0.0:9092
+            - --advertise-kafka-addr=redpanda.crevane:9092
+            - --set redpanda.auto_create_topics_enabled=false
+            - --set redpanda.default_topic_partitions=3
+          ports: [{containerPort: 9092, name: kafka}, {containerPort: 9644, name: admin}]
+          resources: {requests: {cpu: 200m, memory: 768Mi}, limits: {memory: 1Gi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          readinessProbe:
+            httpGet: {path: /v1/status/ready, port: admin}
+            periodSeconds: 5
+            failureThreshold: 20
+          volumeMounts: [{name: data, mountPath: /var/lib/redpanda/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 2Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redpanda, namespace: crevane, labels: {app: redpanda}}
+spec:
+  selector: {app: redpanda}
+  ports: [{port: 9092, name: kafka}, {port: 9644, name: admin}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: redpanda, namespace: crevane}
+spec:
+  selector: {matchLabels: {app: redpanda}}
+  endpoints: [{port: admin, path: /public_metrics, interval: 30s}]
+---
+# Topics are declared in git and created idempotently (auto-create is off so typos fail loudly).
+apiVersion: batch/v1
+kind: Job
+metadata: {name: redpanda-topics, namespace: crevane}
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext: {runAsNonRoot: true, runAsUser: 101, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: rpk
+          image: docker.redpanda.com/redpandadata/redpanda:v25.3.18
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          command: [sh, -c]
+          args:
+            - |
+              set -e
+              B="-X brokers=redpanda.crevane:9092"
+              until rpk cluster info $B >/dev/null 2>&1; do echo "waiting for broker"; sleep 2; done
+              create() { rpk topic create "$@" $B 2>&1 | grep -v -i "TOPIC_ALREADY_EXISTS" || true; }
+              for t in crm.accounts crm.leads crm.deals; do create $t -p 3 -r 1; done
+              create crm.dlq -p 1 -r 1 -c retention.ms=604800000
+              rpk topic list $B

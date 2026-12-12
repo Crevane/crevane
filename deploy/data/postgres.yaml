@@ -19,6 +19,7 @@ data:
     CREATE DATABASE accounts;
     CREATE DATABASE pipeline;
     CREATE DATABASE catalog;
+    CREATE DATABASE worker;
 ---
 apiVersion: apps/v1
 kind: StatefulSet
