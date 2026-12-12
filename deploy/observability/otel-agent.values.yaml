@@ -18,6 +18,14 @@ ports:
   zipkin: {enabled: false}
 config:
   receivers:
+    # Browser RUM posts OTLP/HTTP through the ingress (/otlp -> this receiver). CORS lets the page origin send it.
+    otlp:
+      protocols:
+        http:
+          cors:
+            allowed_origins: ["http://localhost:8080", "http://localhost:3000", "http://localhost:18088"]
+            allowed_headers: ["*"]
+            max_age: 7200
     kubelet_stats:
       insecure_skip_verify: true  # kind only: kubelet cert has no IP SANs. Remove on EKS.
   processors:

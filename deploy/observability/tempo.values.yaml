@@ -3,7 +3,13 @@ tempo:
   metricsGenerator:
     enabled: true
     remoteWriteUrl: http://kps-prometheus.observability:9090/api/v1/write
-  resources: {requests: {cpu: 50m, memory: 200Mi}, limits: {memory: 500Mi}}
+  resources: {requests: {cpu: 50m, memory: 300Mi}, limits: {memory: 1200Mi}}
+  # Bound memory: cap per-trace size and ingestion burst so one noisy service cannot OOM the backend.
+  overrides:
+    defaults:
+      global: {max_bytes_per_trace: 5000000}
+      ingestion: {rate_limit_bytes: 10000000, burst_size_bytes: 20000000}
   receivers:
     otlp: {protocols: {grpc: {endpoint: "0.0.0.0:4317"}, http: {endpoint: "0.0.0.0:4318"}}}
-persistence: {enabled: false}
+# Persist blocks so a restart does not wipe all traces (the earlier OOM restarts silently dropped every stored trace).
+persistence: {enabled: true, size: 2Gi}
