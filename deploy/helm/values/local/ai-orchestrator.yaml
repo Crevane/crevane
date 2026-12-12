@@ -1,0 +1,23 @@
+name: ai-orchestrator
+environment: local
+image: {repository: localhost/crevane/ai, tag: "0.1.5", pullPolicy: Never}
+command: ["python", "-m", "crevane_ai.orchestrator"]
+env:
+  CRM_API_URL: http://gateway.crevane
+  LLM_BASE_URL: http://litellm.crevane:4000
+  LLM_MODEL: fast
+  AGENT_MAX_STEPS: "6"
+  AGENT_TOKEN_BUDGET: "12000"
+envFromSecrets:
+  - {name: JWT_SECRET, secret: crevane-jwt, key: secret}
+  - {name: AI_DATABASE_URL, secret: db-ai, key: url}
+  - {name: LLM_API_KEY, secret: litellm-secrets, key: master-key}
+otel:
+  extraResourceAttributes: "team=ai"
+probes:
+  liveness: {path: /healthz}
+  readiness: {path: /readyz}
+resources:
+  requests: {cpu: 100m, memory: 384Mi}
+  limits: {memory: 768Mi}
+terminationGracePeriodSeconds: 45

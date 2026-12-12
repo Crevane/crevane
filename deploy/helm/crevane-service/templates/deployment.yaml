@@ -27,6 +27,9 @@ spec:
         - name: app
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.command }}
+          command: {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports: [{name: http, containerPort: {{ .Values.port }}}]
           securityContext:
             allowPrivilegeEscalation: false
@@ -68,3 +71,8 @@ spec:
           lifecycle:
             preStop: {sleep: {seconds: 1}}
           resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}

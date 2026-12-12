@@ -1,6 +1,7 @@
 name: ""                       # defaults to release name
 image: {repository: "", tag: "", pullPolicy: IfNotPresent}
 replicas: 1
+command: []                    # override the image entrypoint (Python services share one image)
 port: 8080
 env: {}                        # plain env vars
 envFromSecrets: []             # [{name: DATABASE_URL, secret: accounts-db, key: url}]
