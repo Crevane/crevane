@@ -92,6 +92,7 @@ Each guide is hands-on and tied to the code in this repository.
 | [Dashboards](docs/learning/phase6-dashboards.md) | Dashboards as code, USE and RED, metric to trace to log pivots |
 | [SLOs](docs/learning/phase7-slos.md) | Error budgets, multi-window burn-rate alerting, routing and inhibition |
 | [Reliability](docs/learning/phase8-reliability.md) | Load testing, autoscaling, network policy, incident response |
+| [Delivery](docs/learning/phase9-delivery.md) | CI gates, image supply chain, GitOps with Argo CD, Terraform for AWS |
 
 ## Break it on purpose
 
@@ -118,7 +119,7 @@ docs/        architecture diagrams, learning guides, runbooks
 
 ## Status and honesty
 
-This is a learning and reference project, not a hosted product. Local settings are relaxed on purpose (see [SECURITY.md](SECURITY.md)). Autoscaling is configured but was never pushed to scale out on a laptop, and AWS deployment (Terraform, GitOps) is planned, not done. Retention is 24 hours because it is a lab.
+This is a learning and reference project, not a hosted product. Local settings are relaxed on purpose (see [SECURITY.md](SECURITY.md)). Autoscaling is configured but was never pushed to scale out on a laptop, and the AWS Terraform is validated and scanned but has never been applied (see [aws-swap](docs/aws-swap.md) for the known gaps). Retention is 24 hours because it is a lab.
 
 ## Contributing
 
