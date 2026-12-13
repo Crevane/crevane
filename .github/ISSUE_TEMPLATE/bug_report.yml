@@ -1,0 +1,21 @@
+name: Bug report
+description: Something does not behave as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened, description: What did you expect and what did you see?}
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes: {label: Steps to reproduce, description: Commands or clicks, starting from a fresh `make` setup if you can.}
+    validations: {required: true}
+  - type: input
+    id: trace
+    attributes: {label: Trace ID or log line, description: "From the UI copilot footer, a response header or Loki. This is the fastest way to a fix."}
+  - type: input
+    id: version
+    attributes: {label: Commit or version}
+  - type: textarea
+    id: env
+    attributes: {label: Environment, description: "OS, Podman/kind versions, anything unusual about your cluster."}

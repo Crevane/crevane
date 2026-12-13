@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: {label: The problem, description: What are you trying to do that is hard today?}
+    validations: {required: true}
+  - type: textarea
+    id: idea
+    attributes: {label: Proposed approach}
+  - type: textarea
+    id: signals
+    attributes: {label: How would we observe it, description: "Which metric, trace or log would tell us it works, and what SLO or alert (if any) applies?"}
