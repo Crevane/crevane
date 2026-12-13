@@ -39,7 +39,7 @@
     "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
     "@opentelemetry/instrumentation": "0.223.2",
     "@opentelemetry/instrumentation-document-load": "0.67.0",
-    "@opentelemetry/instrumentation-fetch": "0.223.2",
+    "@opentelemetry/instrumentation-fetch": "0.302.0",
     "@opentelemetry/instrumentation-user-interaction": "0.67.0",
     "@opentelemetry/resources": "2.12.1",
     "@opentelemetry/sdk-logs": "^0.223.0",
