@@ -2,6 +2,25 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-13
+
+GitOps and infrastructure as code.
+
+### Added
+- **Argo CD:** an app-of-apps (`deploy/argocd`) with a restrictive project, sync waves, automated sync with prune and self-heal, and digest-pinned images. Self-heal and prune were exercised on a live cluster. `make argocd-up argocd-apps`.
+- **Terraform for AWS** (`infra/terraform`): VPC, EKS on Graviton, RDS PostgreSQL, MSK, ECR and least-privilege IAM (IRSA, GitHub OIDC). Formatted, validated, linted with tflint and scanned with checkov in CI. **Never planned or applied.**
+- **Docs:** [AWS swap guide](docs/aws-swap.md) with the known gaps, and the [delivery guide](docs/learning/phase9-delivery.md).
+- Dependabot grouping for the OpenTelemetry JS packages and GitHub Actions.
+
+### Fixed
+- Argo CD project did not allow the `observability` namespace used by `alertsink`.
+- kubeconform no longer fails on the Argo CD Helm values file; the ruleset now requires every CI job that gates correctness.
+- MSK module comment claimed services need no code change. They need TLS and IAM auth in their Kafka clients.
+
+### Known limitations
+- The services cannot connect to MSK yet (plaintext Kafka clients).
+- Redis (ElastiCache), the AI database, ingress and TLS are not in the Terraform.
+
 ## [0.2.1] - 2026-12-13
 
 ### Fixed
@@ -41,6 +60,7 @@ First public release. It is a learning and reference project: it runs on a local
 - Local-only settings (demo credentials, chaos endpoints, insecure kubelet TLS) are listed in [SECURITY.md](SECURITY.md).
 - AWS deployment (Terraform, GitOps) is planned, not done.
 
+[0.3.0]: https://github.com/Crevane/crevane/releases/tag/v0.3.0
 [0.2.1]: https://github.com/Crevane/crevane/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Crevane/crevane/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Crevane/crevane/releases/tag/v0.1.0
