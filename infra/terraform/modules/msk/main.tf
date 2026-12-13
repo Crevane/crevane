@@ -23,8 +23,9 @@ resource "aws_vpc_security_group_ingress_rule" "from_nodes" {
   description                  = "Kafka over TLS with IAM auth, from the EKS node security group"
 }
 
+# One customer-managed key for the broker volumes and the broker log group.
 resource "aws_kms_key" "logs" {
-  description             = "Encrypts the MSK broker log group"
+  description             = "Encrypts the MSK broker volumes and log group"
   enable_key_rotation     = true
   deletion_window_in_days = 7
   tags                    = var.tags
@@ -104,6 +105,8 @@ resource "aws_msk_cluster" "this" {
   }
 
   encryption_info {
+    encryption_at_rest_kms_key_arn = aws_kms_key.logs.arn
+
     encryption_in_transit {
       client_broker = "TLS"
       in_cluster    = true
