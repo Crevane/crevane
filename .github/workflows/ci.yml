@@ -92,13 +92,17 @@ jobs:
             helm template "$(basename "$v" .yaml)" deploy/helm/crevane-service -n crevane -f "$v"
           done > /tmp/render/all.yaml
       - name: kubeconform (Kubernetes + CRD schemas)
+        # Scan every YAML under deploy/ (except Helm sources, which are rendered above, and files that are not Kubernetes objects),
+        # so a new directory is covered without editing this job.
         run: |
           CRD='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
           kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.34.0 \
             -schema-location default -schema-location "$CRD" \
             -ignore-filename-pattern 'litellm-config\.yaml' \
-            /tmp/render/all.yaml deploy/data deploy/ai deploy/policies deploy/slo \
-            deploy/observability/collector-monitoring.yaml deploy/observability/otlp-ingress.yaml deploy/dashboards/generated
+            -ignore-filename-pattern '(^|/)deploy/helm/' \
+            -ignore-filename-pattern '(^|/)deploy/kind/' \
+            -ignore-filename-pattern '\.values\.yaml$' \
+            /tmp/render/all.yaml deploy
 
   workflows:
     name: Workflow lint (actionlint)
