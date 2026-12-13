@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alertsink
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"   # backends first, edge last
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: crevane
+  source:
+    repoURL: https://github.com/Crevane/crevane.git
+    targetRevision: main
+    path: deploy/helm/crevane-service
+    helm:
+      releaseName: alertsink
+      valueFiles:
+        - ../values/local/alertsink.yaml
+        - ../values/release/v0.2.1/alertsink.yaml   # digest-pinned image; bumped by a PR per release
+  destination: {server: https://kubernetes.default.svc, namespace: observability}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [CreateNamespace=false, ServerSideApply=true]
+    retry: {limit: 3, backoff: {duration: 10s, factor: 2, maxDuration: 2m}}
