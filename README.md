@@ -47,3 +47,5 @@ Docs: docs/learning/phase5-frontend-rum.md
     make slo-ui                         # Pyrra error-budget UI: http://localhost:9099
 Docs: docs/learning/phase6-dashboards.md, phase7-slos.md, phase8-reliability.md, runbooks in docs/runbooks/.
 Reliability: `make load-smoke|load-test|load-spike|load-soak|load-ai`, `make netpol-verify`, `make drill` / `make drill-reveal` (blind incident drills), `make drill-list`.
+
+Architecture diagrams (HLD and workflows, application and observability): docs/architecture/README.md
