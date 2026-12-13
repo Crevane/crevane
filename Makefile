@@ -179,4 +179,9 @@ load-soak: ## 30 min steady load to hunt leaks (override: make load-soak DURATIO
 	k6 run -e DURATION=$(or $(DURATION),30m) -e RPS=$(or $(RPS),25) loadtest/soak.js
 load-ai: ## Copilot load against the MOCK model ($0)
 	k6 run loadtest/ai.js
+.PHONY: netpol-apply netpol-verify
+netpol-apply: ## Zero-trust NetworkPolicies for the crevane namespace
+	kubectl apply -f deploy/policies/crevane-netpol.yaml
+netpol-verify: ## Prove allowed edges work and forbidden edges are blocked (13 probes)
+	scripts/netpol-verify.sh
 
