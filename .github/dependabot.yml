@@ -9,6 +9,11 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: {interval: weekly}
+    groups:
+      # The OpenTelemetry JS packages must move together: their peer ranges are tied to one API/SDK line, and bumping them one by one
+      # fails to resolve (seen on the first five Dependabot PRs).
+      opentelemetry-js:
+        patterns: ["@opentelemetry/*", "@vercel/otel"]
   - package-ecosystem: pip
     directory: /ai
     schedule: {interval: weekly}
@@ -22,3 +27,6 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    groups:
+      actions:
+        patterns: ["*"]
