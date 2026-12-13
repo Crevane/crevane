@@ -1,6 +1,6 @@
 # Crevane CRM - observability learning platform
 
-Status: Phases 0-7 done (platform, Go services, Kafka, AI, frontend, dashboards, SLOs). Next: Phase 8 (load tests, chaos drills). See docs/learning/
+Status: Phases 0-8 done (platform, Go services, Kafka, AI, frontend, dashboards, SLOs, reliability). Next: Phase 9 (CI/CD, GitOps, Terraform/AWS). See docs/learning/
 
 ## Telemetry flow
 app --OTLP--> otel-agent (DaemonSet: k8s metadata, container logs, kubelet metrics)
@@ -45,4 +45,5 @@ Docs: docs/learning/phase5-frontend-rum.md
     make slo-up alertsink-up            # Pyrra + 9 SLOs, and the local alert webhook receiver
     make obs-forward && make dash-check # execute every dashboard query against the real backends
     make slo-ui                         # Pyrra error-budget UI: http://localhost:9099
-Docs: docs/learning/phase6-dashboards.md, docs/learning/phase7-slos.md, runbooks in docs/runbooks/.
+Docs: docs/learning/phase6-dashboards.md, phase7-slos.md, phase8-reliability.md, runbooks in docs/runbooks/.
+Reliability: `make load-smoke|load-test|load-spike|load-soak|load-ai`, `make netpol-verify`, `make drill` / `make drill-reveal` (blind incident drills), `make drill-list`.
