@@ -184,4 +184,14 @@ netpol-apply: ## Zero-trust NetworkPolicies for the crevane namespace
 	kubectl apply -f deploy/policies/crevane-netpol.yaml
 netpol-verify: ## Prove allowed edges work and forbidden edges are blocked (13 probes)
 	scripts/netpol-verify.sh
-
+.PHONY: drill drill-reveal drill-fix drill-list drill-run
+drill-list: ## List incident drills
+	drills/drill.sh list
+drill: ## BLIND drill: inject a random fault and hide which one. Then investigate in Grafana.
+	drills/drill.sh start
+drill-reveal: ## Reveal what was injected + how to find it, then revert
+	drills/drill.sh reveal
+drill-run: ## Non-blind: make drill-run S=slow-llm
+	drills/drill.sh run $(S)
+drill-fix: ## Revert any active drill and stop its background load
+	drills/drill.sh fix
