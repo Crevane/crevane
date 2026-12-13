@@ -102,6 +102,7 @@ jobs:
             -ignore-filename-pattern '(^|/)deploy/helm/' \
             -ignore-filename-pattern '(^|/)deploy/kind/' \
             -ignore-filename-pattern '\.values\.yaml$' \
+            -ignore-filename-pattern '(^|/)deploy/argocd/install/' \
             /tmp/render/all.yaml deploy
 
   workflows:
