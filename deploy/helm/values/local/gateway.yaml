@@ -16,3 +16,6 @@ envFromSecrets:
   - {name: REDIS_URL, secret: crevane-redis, key: url}
 otel:
   extraResourceAttributes: "team=crm"
+# Reliability (phase 8): CPU-based HPA with a floor of 2 so a single pod loss or node drain never means an outage; PDB keeps >=1 up during voluntary disruption.
+autoscaling: {enabled: true, minReplicas: 2, maxReplicas: 4, targetCPUUtilization: 60}
+pdb: {enabled: true, minAvailable: 1}
