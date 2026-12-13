@@ -1,0 +1,11 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: bad, namespace: crevane}
+spec:
+  replicas: "three"
+  selector: {matchLabels: {a: b}}
+  template:
+    metadata: {labels: {a: b}}
+    spec:
+      containers:
+        - {name: c, image: "busybox", securityContext: {privileged: true}}
