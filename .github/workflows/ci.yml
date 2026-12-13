@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go (vet, test, race)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./...
+      - run: go test ./... -race -count=1
+
+  python:
+    name: Python agents (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-extras
+      - run: uv run --frozen pytest -q
+
+  web:
+    name: Web (typecheck, lint, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  generated:
+    name: Generated files are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Grafana dashboards
+        run: |
+          python3 deploy/dashboards/src/build.py
+          git diff --exit-code deploy/dashboards/generated
+      - name: Architecture SVGs
+        run: |
+          for f in docs/architecture/src/hld_*.py docs/architecture/src/wf_*.py; do python3 "$f"; done
+          git diff --exit-code -- 'docs/architecture/*.svg'
+
+  images:
+    name: Build images
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: gateway, context: ., args: "--build-arg SERVICE=gateway"}
+          - {name: accounts, context: ., args: "--build-arg SERVICE=accounts"}
+          - {name: pipeline, context: ., args: "--build-arg SERVICE=pipeline"}
+          - {name: catalog, context: ., args: "--build-arg SERVICE=catalog"}
+          - {name: worker, context: ., args: "--build-arg SERVICE=worker"}
+          - {name: alertsink, context: ., args: "--build-arg SERVICE=alertsink"}
+          - {name: ai, context: ai, args: ""}
+          - {name: web, context: web, args: ""}
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build (no push)
+        run: docker build ${{ matrix.args }} -t crevane/${{ matrix.name }}:ci ${{ matrix.context }}
