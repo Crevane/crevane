@@ -1,5 +1,6 @@
-# Managed Kafka replacing the in-cluster Redpanda. Redpanda speaks the Kafka API, so the services need no code change:
-# only KAFKA_BROKERS and the authentication settings change (see docs/aws-swap.md).
+# Managed Kafka replacing the in-cluster Redpanda. The wire protocol is the same, but the AUTHENTICATION is not: this cluster only
+# accepts TLS with IAM authentication, and the services' Kafka clients currently speak plaintext. They need a small code change
+# to enable TLS and IAM sign-in before they can connect (see docs/aws-swap.md, "What does not just work").
 
 resource "aws_security_group" "this" {
   name_prefix = "${var.name}-msk-"
