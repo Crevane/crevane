@@ -2,6 +2,20 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-13
+
+Delivery: the project can now be built, scanned, published and deployed from Git.
+
+### Added
+- **CI:** helm lint, kubeconform against Kubernetes and CRD schemas (every manifest under `deploy/`), actionlint, a Trivy filesystem scan, a per-image Trivy scan and a CycloneDX SBOM per image.
+- **Release pipeline:** a `v*` tag builds the 8 images, scans them, pushes to `ghcr.io/crevane/*`, attests build provenance and attaches `image-digests.txt` to the release.
+- **Helm:** `image.digest` pins an image by digest; `scripts/pin-digests.py` turns a release's digests into a values overlay.
+- **Repository:** `main` is protected by a ruleset (pull requests, linear history, required checks).
+
+### Fixed
+- **web image:** removed npm from the runtime image; it carried 22 HIGH findings in its bundled `tar`.
+- **ai image:** apply OS security updates (libc, openssl, zstd).
+
 ## [0.1.0] - 2026-12-13
 
 First public release. It is a learning and reference project: it runs on a local kind cluster, and the AWS deployment is not done yet.
@@ -21,4 +35,5 @@ First public release. It is a learning and reference project: it runs on a local
 - Local-only settings (demo credentials, chaos endpoints, insecure kubelet TLS) are listed in [SECURITY.md](SECURITY.md).
 - AWS deployment (Terraform, GitOps) is planned, not done.
 
+[0.2.0]: https://github.com/Crevane/crevane/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Crevane/crevane/releases/tag/v0.1.0
