@@ -12,6 +12,7 @@ presets:
 ports:
   otlp: {enabled: true, hostPort: 4317}
   otlp-http: {enabled: true, hostPort: 4318}
+  metrics: {enabled: true}   # the collector's own health metrics (queue size, send failures); scraped by deploy/observability/collector-monitoring.yaml
   jaeger-compact: {enabled: false}
   jaeger-thrift: {enabled: false}
   jaeger-grpc: {enabled: false}
@@ -37,6 +38,8 @@ config:
   exporters:
     otlp_grpc/gateway: {endpoint: "otel-gateway.observability:4317", tls: {insecure: true}}
   service:
+    telemetry:
+      metrics: {level: detailed, readers: [{pull: {exporter: {prometheus: {host: "0.0.0.0", port: 8888}}}}]}
     pipelines:
       traces: {receivers: [otlp], processors: [memory_limiter, k8s_attributes, resource/cluster, batch], exporters: [otlp_grpc/gateway]}
       metrics: {receivers: [otlp, kubelet_stats], processors: [memory_limiter, k8s_attributes, resource/cluster, batch], exporters: [otlp_grpc/gateway]}

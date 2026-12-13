@@ -1,0 +1,46 @@
+# Monitor the monitors. "Who watches the watchmen?" is a classic SRE interview question; the answer is (1) scrape the pipeline's own health metrics,
+# (2) alert on ABSENCE of data, not just on bad values, and (3) keep one black-box check that does not depend on the pipeline at all.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: otel-collectors, namespace: observability, labels: {release: kps}}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: telemetry-pipeline
+  namespace: observability
+  labels: {prometheus: k8s, role: alert-rules, team: platform}
+spec:
+  groups:
+    - name: telemetry-pipeline
+      rules:
+        # up==0 only fires while the target still exists; absent() also covers "the collector is gone entirely".
+        - alert: CollectorGatewayDown
+          expr: absent(up{job="observability/otel-collectors", pod=~"otel-gateway.*"} == 1)
+          for: 2m
+          labels: {severity: critical, team: platform}
+          annotations:
+            summary: "No healthy otel-gateway collector: traces and logs are being dropped"
+            description: "Apps are probably fine but you are blind. Check `kubectl -n observability get deploy otel-gateway` and the agent export failures."
+            runbook_url: "docs/runbooks/telemetry-pipeline.md"
+        - alert: CollectorExportFailing
+          expr: sum by (pod, exporter) (rate(otelcol_exporter_send_failed_spans_total[5m]) + rate(otelcol_exporter_send_failed_log_records_total[5m]) + rate(otelcol_exporter_send_failed_metric_points_total[5m])) > 0
+          for: 5m
+          labels: {severity: warning, team: platform}
+          annotations:
+            summary: "Collector {{ $labels.pod }} is failing to export via {{ $labels.exporter }}"
+            description: "Data is being dropped or queued. A backend (Tempo/Loki/Prometheus) is probably unhealthy or overloaded."
+            runbook_url: "docs/runbooks/telemetry-pipeline.md"
+        - alert: CollectorQueueNearlyFull
+          expr: max by (pod, exporter) (otelcol_exporter_queue_size / otelcol_exporter_queue_capacity) > 0.8
+          for: 5m
+          labels: {severity: warning, team: platform}
+          annotations:
+            summary: "Collector {{ $labels.pod }} export queue over 80% for {{ $labels.exporter }}"
+            description: "Backpressure. When the queue fills, telemetry is dropped. Look at the backend first, then consider scaling the gateway."
+            runbook_url: "docs/runbooks/telemetry-pipeline.md"
