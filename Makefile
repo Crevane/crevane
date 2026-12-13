@@ -166,3 +166,17 @@ obs-forward: ## Prometheus :19090, Loki :13100, Tempo :13200 for dash-check and 
 	scripts/pf.sh observability kps-prometheus 19090:9090 /-/ready
 	scripts/pf.sh observability loki 13100:3100 /ready
 	scripts/pf.sh observability tempo 13200:3200 /ready
+
+# ---- Reliability ----
+.PHONY: load-smoke load-test load-spike load-soak load-ai
+load-smoke: ## 30s sanity check of the k6 scripts (needs `make gw-forward`)
+	k6 run loadtest/smoke.js
+load-test: ## 9 min ramp to ~80 rps and hold (watch HPA + RED/USE boards)
+	k6 run loadtest/load.js
+load-spike: ## 5x spike past the rate limit; 429s are expected, 5xx are not
+	k6 run loadtest/spike.js
+load-soak: ## 30 min steady load to hunt leaks (override: make load-soak DURATION=2h RPS=40)
+	k6 run -e DURATION=$(or $(DURATION),30m) -e RPS=$(or $(RPS),25) loadtest/soak.js
+load-ai: ## Copilot load against the MOCK model ($0)
+	k6 run loadtest/ai.js
+
