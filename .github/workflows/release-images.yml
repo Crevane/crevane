@@ -120,6 +120,8 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write   # attach the digest list to the release
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -142,4 +144,10 @@ jobs:
       - name: Attach to the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${GITHUB_REF_NAME}" image-digests.txt --clobber --repo "${GITHUB_REPOSITORY}" || echo "no release for this tag yet, digests are in the run artifacts"
+        # Wait briefly: the tag push can start this workflow a moment before the release object exists.
+        run: |
+          for _ in 1 2 3 4 5 6; do
+            gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && break
+            echo "release ${GITHUB_REF_NAME} not found yet, retrying"; sleep 10
+          done
+          gh release upload "${GITHUB_REF_NAME}" image-digests.txt --clobber --repo "${GITHUB_REPOSITORY}"
