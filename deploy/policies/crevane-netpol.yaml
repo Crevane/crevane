@@ -1,0 +1,256 @@
+# Zero-trust networking for the crevane namespace.
+# Model: default-deny for BOTH directions, then one explicit allow per real dependency edge. If a connection is not listed here it does not
+# work, which is the point: a compromised pod (for example an LLM-tool prompt-injection pivot) cannot reach arbitrary services.
+# kind's kindnet enforces these (verified with a deny/allow probe); on EKS use the VPC CNI network policy agent or Cilium/Calico.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny-all, namespace: crevane}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+# DNS is required by everything; allow it explicitly to CoreDNS only (never "egress to anywhere on 53").
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-dns-egress, namespace: crevane}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+# Telemetry out: every app exports OTLP to the node-local collector agent in `observability`.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-otlp-egress, namespace: crevane}
+spec:
+  podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: Exists}]}
+  policyTypes: [Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}, podSelector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}}]
+      ports: [{port: 4317, protocol: TCP}, {port: 4318, protocol: TCP}]
+---
+# Prometheus scrapes exporters and LiteLLM / Redpanda metrics endpoints.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-prometheus-scrape, namespace: crevane}
+spec:
+  podSelector: {matchExpressions: [{key: app, operator: In, values: [postgres-exporter, redis, redpanda, litellm]}]}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}, podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}}]
+      ports: [{port: 9187}, {port: 9121}, {port: 9644}, {port: 4000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: web-ingress, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: web}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: gateway, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: web}}}]
+      ports: [{port: 8080}]
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: ai-orchestrator}}}]
+      ports: [{port: 8080}]
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: ai-scorer}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: accounts}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: pipeline}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: catalog}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: worker}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: ai-orchestrator}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: redis}}}]
+      ports: [{port: 6379}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: accounts, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: accounts}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: pipeline}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: redpanda}}}]
+      ports: [{port: 9092}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pipeline, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: pipeline}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: accounts}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: redpanda}}}]
+      ports: [{port: 9092}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: catalog, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: catalog}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: redis}}}]
+      ports: [{port: 6379}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: worker, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: worker}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: redpanda}}}]
+      ports: [{port: 9092}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ai-orchestrator, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: ai-orchestrator}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app: postgres-ai}}}]
+      ports: [{port: 5432}]
+    - to: [{podSelector: {matchLabels: {app: litellm}}}]
+      ports: [{port: 4000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ai-scorer, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: ai-scorer}}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}]
+      ports: [{port: 8080}]
+    - to: [{podSelector: {matchLabels: {app: redpanda}}}]
+      ports: [{port: 9092}]
+    - to: [{podSelector: {matchLabels: {app: litellm}}}]
+      ports: [{port: 4000}]
+---
+# LiteLLM is the ONLY workload allowed to reach the internet (LLM providers). Callers: the two agents. It also needs its own database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: litellm, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app: litellm}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: ai-orchestrator}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: ai-scorer}}}]
+      ports: [{port: 4000}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres-ai}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: mock-llm}}}]
+      ports: [{port: 5432}, {port: 8080}]
+    - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]}}]
+      ports: [{port: 443, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: mock-llm, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: mock-llm}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app: litellm}}}]
+      ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app: postgres}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: accounts}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: pipeline}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: catalog}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: worker}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}, {podSelector: {matchLabels: {app: postgres-exporter}}}]
+      ports: [{port: 5432}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres-ai, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app: postgres-ai}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: ai-orchestrator}}}, {podSelector: {matchLabels: {app: litellm}}}]
+      ports: [{port: 5432}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: redis, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app: redis}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: gateway}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: catalog}}}]
+      ports: [{port: 6379}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: redpanda, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app: redpanda}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: accounts}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: pipeline}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: worker}}}, {podSelector: {matchLabels: {app.kubernetes.io/name: ai-scorer}}}]
+      ports: [{port: 9092}]
+---
+# Found by applying the policies to the live cluster: the exporter's scrape endpoint was reachable but it timed out dialling Postgres. Default-deny
+# applies to egress too, so every client needs BOTH its own egress rule and the server's ingress rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres-exporter-egress, namespace: crevane}
+spec:
+  podSelector: {matchLabels: {app: postgres-exporter}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: postgres}}}]
+      ports: [{port: 5432}]
