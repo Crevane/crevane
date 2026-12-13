@@ -1,4 +1,4 @@
-# For FRESH clusters (`kind create cluster --config deploy/kind/kind-config.yaml --name crevane`):
+# For FRESH clusters (`kind create cluster --config deploy/kind/kind-config.yaml --name crevane`, then run make with KIND_CLUSTER=crevane):
 # publishes the ingress controller on localhost:8080/8443. An already-running cluster cannot add port mappings,
 # so the existing one uses `make web-forward` (port-forward to the ingress controller) with identical routing.
 kind: Cluster

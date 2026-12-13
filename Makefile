@@ -1,6 +1,8 @@
 # Crevane CRM - local developer workflow (kind + podman)
 SHELL := /bin/bash
 export KIND_EXPERIMENTAL_PROVIDER ?= podman
+# Name of your kind cluster (a fresh one from deploy/kind/kind-config.yaml is created as `crevane`).
+KIND_CLUSTER ?= kind
 OBS_NS := observability
 OBS_DIR := deploy/observability
 
@@ -36,7 +38,7 @@ SERVICES := gateway accounts pipeline catalog worker
 VERSION ?= 0.2.0
 CHART := deploy/helm/crevane-service
 
-.PHONY: test lint build-% load-% deploy-% data-up svc-build svc-load svc-up svc-down gw-forward traffic
+.PHONY: test lint build-% load-% deploy-% data-up svc-build svc-load svc-up svc-down gw-forward traffic seed-demo
 test:
 	go vet ./... && go test ./... -race -count=1
 
@@ -44,7 +46,7 @@ build-%:
 	podman build -q --build-arg SERVICE=$* --build-arg VERSION=$(VERSION) -t crevane/$*:$(VERSION) .
 
 load-%: ## Load a locally built image into the kind node
-	podman save -o /tmp/crevane-$*.tar localhost/crevane/$*:$(VERSION) && kind load image-archive /tmp/crevane-$*.tar --name kind && rm -f /tmp/crevane-$*.tar
+	podman save -o /tmp/crevane-$*.tar localhost/crevane/$*:$(VERSION) && kind load image-archive /tmp/crevane-$*.tar --name $(KIND_CLUSTER) && rm -f /tmp/crevane-$*.tar
 
 deploy-%:
 	helm upgrade --install $* $(CHART) -n crevane -f deploy/helm/values/local/$*.yaml
@@ -68,6 +70,9 @@ gw-forward: ## http://localhost:18080 -> gateway
 traffic: ## 60s of synthetic CRM traffic (needs gw-forward)
 	scripts/traffic.sh 60
 
+seed-demo: ## Realistic demo data through the public API (needs gw-forward)
+	scripts/seed-demo.py
+
 # ---- AI layer (Phase 4) ----
 AI_VERSION ?= 0.1.5
 AI_SERVICES := mock-llm ai-orchestrator ai-scorer
@@ -80,7 +85,7 @@ ai-build:
 	podman build -q -t crevane/ai:$(AI_VERSION) ai
 
 ai-load:
-	podman save -o /tmp/crevane-ai.tar localhost/crevane/ai:$(AI_VERSION) && kind load image-archive /tmp/crevane-ai.tar --name kind && rm -f /tmp/crevane-ai.tar
+	podman save -o /tmp/crevane-ai.tar localhost/crevane/ai:$(AI_VERSION) && kind load image-archive /tmp/crevane-ai.tar --name $(KIND_CLUSTER) && rm -f /tmp/crevane-ai.tar
 
 ai-data: ## pgvector Postgres + LiteLLM gateway (secrets: see `make ai-secrets`)
 	kubectl apply -f deploy/data/postgres-ai.yaml
@@ -117,7 +122,7 @@ web-build:
 	podman build -q --build-arg APP_VERSION=$(WEB_VERSION) -t crevane/web:$(WEB_VERSION) web
 
 web-load:
-	podman save -o /tmp/crevane-web.tar localhost/crevane/web:$(WEB_VERSION) && kind load image-archive /tmp/crevane-web.tar --name kind && rm -f /tmp/crevane-web.tar
+	podman save -o /tmp/crevane-web.tar localhost/crevane/web:$(WEB_VERSION) && kind load image-archive /tmp/crevane-web.tar --name $(KIND_CLUSTER) && rm -f /tmp/crevane-web.tar
 
 web-up:
 	helm upgrade --install web $(CHART) -n crevane -f deploy/helm/values/local/web.yaml --set image.tag=$(WEB_VERSION)
@@ -159,7 +164,7 @@ slo-ui: ## Pyrra UI with per-SLO error-budget graphs: http://localhost:9099
 
 alertsink-up: ## Local Alertmanager webhook receiver
 	podman build -q --build-arg SERVICE=alertsink --build-arg VERSION=0.1.0 -t crevane/alertsink:0.1.0 .
-	podman save -o /tmp/crevane-alertsink.tar localhost/crevane/alertsink:0.1.0 && kind load image-archive /tmp/crevane-alertsink.tar --name kind && rm -f /tmp/crevane-alertsink.tar
+	podman save -o /tmp/crevane-alertsink.tar localhost/crevane/alertsink:0.1.0 && kind load image-archive /tmp/crevane-alertsink.tar --name $(KIND_CLUSTER) && rm -f /tmp/crevane-alertsink.tar
 	helm upgrade --install alertsink $(CHART) -n observability -f deploy/helm/values/local/alertsink.yaml
 
 obs-forward: ## Prometheus :19090, Loki :13100, Tempo :13200 for dash-check and ad-hoc queries
