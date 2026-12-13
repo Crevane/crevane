@@ -24,6 +24,12 @@ updates:
   - package-ecosystem: docker
     directories: ["/", "/ai", "/web"]
     schedule: {interval: weekly}
+    ignore:
+      # Runtime majors are chosen on purpose: the AI package pins Python 3.12, and Node moves with the LTS line.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
