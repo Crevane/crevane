@@ -2,6 +2,12 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-13
+
+### Fixed
+- **Release images are now multi-arch (linux/amd64 and linux/arm64).** v0.2.0 published amd64 only, so a cluster on Apple Silicon could not pull them (`no match for platform in manifest`). Go images are cross-compiled natively instead of running the toolchain under QEMU.
+- **Release pipeline:** the digest job now has permission to attach `image-digests.txt` to the release, and no longer hides a failure behind a fallback.
+
 ## [0.2.0] - 2026-12-13
 
 Delivery: the project can now be built, scanned, published and deployed from Git.
@@ -35,5 +41,6 @@ First public release. It is a learning and reference project: it runs on a local
 - Local-only settings (demo credentials, chaos endpoints, insecure kubelet TLS) are listed in [SECURITY.md](SECURITY.md).
 - AWS deployment (Terraform, GitOps) is planned, not done.
 
+[0.2.1]: https://github.com/Crevane/crevane/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Crevane/crevane/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Crevane/crevane/releases/tag/v0.1.0
