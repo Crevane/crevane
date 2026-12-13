@@ -12,7 +12,8 @@ spec:
     - type: Resource
       resource: {name: cpu, target: {type: Utilization, averageUtilization: {{ .Values.autoscaling.targetCPUUtilization }}}}
   behavior:
-    scaleDown: {stabilizationWindowSeconds: 120}
+    scaleUp: {stabilizationWindowSeconds: 0, policies: [{type: Pods, value: 2, periodSeconds: 30}]}
+    scaleDown: {stabilizationWindowSeconds: 120, policies: [{type: Pods, value: 1, periodSeconds: 60}]}
 {{- end }}
 {{- if .Values.pdb.enabled }}
 ---
