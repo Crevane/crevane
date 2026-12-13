@@ -1,0 +1,17 @@
+# The only object applied by hand. It watches deploy/argocd/apps and creates one Application per service (app-of-apps),
+# so adding a service is a pull request, not a kubectl command.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: crevane
+  source:
+    repoURL: https://github.com/Crevane/crevane.git
+    targetRevision: main
+    path: deploy/argocd/apps
+  destination: {server: https://kubernetes.default.svc, namespace: argocd}
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

@@ -1,0 +1,14 @@
+# An AppProject is the blast-radius boundary: which repos Argo may pull from and which namespaces and kinds it may touch.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: crevane, namespace: argocd}
+spec:
+  description: Crevane workloads
+  sourceRepos: ["https://github.com/Crevane/crevane.git"]
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: crevane}
+    - {server: https://kubernetes.default.svc, namespace: argocd}
+  clusterResourceWhitelist: []        # workloads cannot create cluster-scoped objects (CRDs, ClusterRoles, namespaces)
+  namespaceResourceBlacklist:
+    - {group: "", kind: ResourceQuota}
+    - {group: "", kind: LimitRange}
