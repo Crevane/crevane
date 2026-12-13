@@ -42,7 +42,7 @@ jobs:
           - {name: ai, context: ai, build_args: ""}
           - {name: web, context: web, build_args: ""}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve version
         id: v

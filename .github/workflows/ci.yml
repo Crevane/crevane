@@ -17,7 +17,7 @@ jobs:
     name: Go (vet, test, race)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -32,7 +32,7 @@ jobs:
       run:
         working-directory: ai
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -46,7 +46,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -61,7 +61,7 @@ jobs:
     name: Generated files are up to date
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Grafana dashboards
         run: |
           python3 deploy/dashboards/src/build.py
@@ -75,7 +75,7 @@ jobs:
     name: Kubernetes manifests (helm lint, kubeconform)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: azure/setup-helm@v4
       - name: Install kubeconform
         run: |
@@ -112,7 +112,7 @@ jobs:
       run:
         working-directory: infra/terraform
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "~1.14"
@@ -142,14 +142,14 @@ jobs:
     name: Workflow lint (actionlint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: raven-actions/actionlint@v2
 
   security:
     name: Security scan (Trivy fs)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy filesystem scan (vulnerabilities, secrets, misconfigurations)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -176,7 +176,7 @@ jobs:
           - {name: ai, context: ai, args: ""}
           - {name: web, context: web, args: ""}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: docker build (no push)
         run: docker build ${{ matrix.args }} -t crevane/${{ matrix.name }}:ci ${{ matrix.context }}
       - name: Trivy image scan (fail on fixable HIGH/CRITICAL)
