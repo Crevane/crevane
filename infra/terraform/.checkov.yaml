@@ -1,0 +1,14 @@
+framework: [terraform]
+quiet: true
+compact: true
+# Every accepted finding, with the reason. Anything not listed here fails CI.
+skip-check:
+  - CKV_TF_1      # modules come from the official terraform-aws-modules registry and are pinned by version constraint; commit-hash pinning adds churn for little gain
+  - CKV_AWS_394   # AZ names are only used to pick the first N available zones; not a security boundary
+  - CKV_AWS_358   # GitHub OIDC trust is "repo:<owner/name>:ref:refs/tags/v*" (repository claim first), which is the safe order; the rule cannot evaluate the variable
+  - CKV_AWS_111   # KMS key policy: resources "*" means "this key" (a key policy cannot name its own ARN)
+  - CKV_AWS_356   # same as above
+  - CKV_AWS_109   # the account-root statement is how IAM keeps the ability to manage the key
+  - CKV2_AWS_64   # ECR key uses the default key policy (account root); access is granted through IAM
+  - CKV2_AWS_5    # the RDS security group is attached inside the terraform-aws-modules/rds module via vpc_security_group_ids
+  - CKV_AWS_338   # 14-day log retention is deliberate for a sandbox (cost). Production sets 365
