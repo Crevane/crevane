@@ -1,0 +1,12 @@
+# Accepted findings. Every entry needs a reason and a way out. Review when touching the data tier.
+misconfigurations:
+  - id: KSV-0014
+    paths:
+      - deploy/data/postgres.yaml
+      - deploy/data/postgres-ai.yaml
+      - deploy/data/redpanda.yaml
+      - deploy/ai/litellm.yaml
+    statement: >
+      Stateful data tier and the LiteLLM proxy run with a writable root filesystem. They write to /tmp, /run and their
+      data directories, so a read-only root needs explicit emptyDir mounts per image, which has to be tested against each
+      one. The app services (the Helm chart) already run read-only. Tracked in the issue "harden data tier root filesystems".
