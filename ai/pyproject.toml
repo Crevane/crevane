@@ -19,6 +19,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# openai is held below 2.x: the OpenTelemetry instrumentation we use for LLM calls was validated against 1.x only.
+# Upgrade both together and re-check the llm spans in Tempo.
 # Orchestrator: agent framework + embeddings. Scorer: Kafka + LLM client. Mock LLM needs nothing extra.
 orchestrator = ["langgraph>=0.6", "langchain-core>=0.3", "langchain-openai>=0.3", "openai>=1.60,<2", "fastembed>=0.5", "pgvector>=0.3"]
 scorer = ["aiokafka>=0.12", "openai>=1.60,<2", "cramjam>=2.9"]  # cramjam: snappy/lz4/zstd codecs used by the Go producers

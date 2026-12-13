@@ -12,6 +12,10 @@ updates:
   - package-ecosystem: pip
     directory: /ai
     schedule: {interval: weekly}
+    ignore:
+      # openai is pinned below 2 on purpose (see the comment in ai/pyproject.toml). Bump it deliberately, together with its OpenTelemetry instrumentation.
+      - dependency-name: openai
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: ["/", "/ai", "/web"]
     schedule: {interval: weekly}
