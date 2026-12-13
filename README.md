@@ -18,7 +18,7 @@ Requires podman machine with >= 8 GiB (`podman machine set --memory 8192`).
 ## Run the CRM services (kind)
     make data-up && make secrets   # Postgres, Redis (+exporters), local secrets
     make svc-build svc-load svc-up # build images with podman, load into kind, helm install
-    make gw-forward                # http://localhost:18080 ; login demo@crevane.dev / demo-password
+    make gw-forward                # http://localhost:18080 ; login demo@example.com / demo-password
     make test                      # unit tests (race detector)
 
 ## Async layer (Phase 3)

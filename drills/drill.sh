@@ -24,7 +24,7 @@ show() {
     "$TITLE" "$1" "$SYMPTOM" "$INJECT_DESC" "$SIGNALS" "$FIND" "$ROOT_CAUSE" "$MITIGATION" "$RUNBOOK"
 }
 leads_load() { # the notify path is only exercised by new-lead events, which the generic mix does not create
-  local t; t=$(curl -s -X POST localhost:18080/api/v1/auth/login -H 'content-type: application/json' -d '{"email":"demo@crevane.dev","password":"demo-password"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
+  local t; t=$(curl -s -X POST localhost:18080/api/v1/auth/login -H 'content-type: application/json' -d '{"email":"demo@example.com","password":"demo-password"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
   ( while true; do curl -s -o /dev/null -X POST localhost:18080/api/v1/leads -H "Authorization: Bearer $t" -H 'content-type: application/json' -d "{\"name\":\"Drill $RANDOM\",\"email\":\"d$RANDOM@example.com\",\"company\":\"Acme\",\"source\":\"drill\"}"; sleep 1; done ) >/dev/null 2>&1 &
   echo $! >> "$LOAD_PIDFILE"
 }

@@ -3,7 +3,7 @@
 set -euo pipefail
 DUR=${1:-60}; B=${2:-http://localhost:18080}; END=$((SECONDS+DUR))
 j() { python3 -c "import sys,json;print(json.load(sys.stdin)$1)"; }
-TOKEN=$(curl -sf -X POST $B/api/v1/auth/login -d '{"email":"demo@crevane.dev","password":"demo-password"}' | j "['token']")
+TOKEN=$(curl -sf -X POST $B/api/v1/auth/login -d '{"email":"demo@example.com","password":"demo-password"}' | j "['token']")
 H="Authorization: Bearer $TOKEN"
 PROD=$(curl -s -H "$H" -X POST $B/api/v1/products -d "{\"sku\":\"T-$RANDOM\",\"name\":\"Traffic product\",\"price_cents\":4900}" | j "['id']")
 n=0

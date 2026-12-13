@@ -10,7 +10,7 @@ import { api, ApiError } from "@/lib/api";
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [f, setF] = useState({ company: "", name: "", email: "demo@crevane.dev", password: "" });
+  const [f, setF] = useState({ company: "", name: "", email: "demo@example.com", password: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -50,7 +50,7 @@ export default function LoginPage() {
         <button className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setErr(""); }}>
           {mode === "login" ? "New here? Create a workspace" : "Already have an account? Sign in"}
         </button>
-        {mode === "login" && <p className="mt-3 text-center text-xs text-muted-foreground">Demo: demo@crevane.dev / demo-password</p>}
+        {mode === "login" && <p className="mt-3 text-center text-xs text-muted-foreground">Demo: demo@example.com / demo-password</p>}
       </Card>
     </div>
   );

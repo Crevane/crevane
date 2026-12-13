@@ -4,7 +4,7 @@ import { check, fail } from "k6";
 import { Counter } from "k6/metrics";
 
 export const BASE = __ENV.BASE_URL || "http://localhost:18080";
-export const EMAIL = __ENV.EMAIL || "demo@crevane.dev";
+export const EMAIL = __ENV.EMAIL || "demo@example.com";
 export const PASSWORD = __ENV.PASSWORD || "demo-password";
 
 export const businessErrors = new Counter("business_errors"); // wrong answers (e.g. 5xx), distinct from the transport errors k6 counts itself

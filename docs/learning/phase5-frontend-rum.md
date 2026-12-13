@@ -1,6 +1,6 @@
 # Phase 5: Frontend and end-to-end tracing - what to look at
 
-Open the app: `make ingress-up web-forward` then http://localhost:8080 (demo@crevane.dev / demo-password).
+Open the app: `make ingress-up web-forward` then http://localhost:8080 (demo@example.com / demo-password).
 Stack: Next.js (standalone) + TypeScript, Tailwind v4, TanStack Query. Dark-first, violet accent, light/dark toggle.
 
 ## Architecture (security-relevant)

@@ -129,11 +129,11 @@ func (a *Auth) respond(w http.ResponseWriter, uid, tid uuid.UUID, role, name str
 
 // seedDemo creates a demo tenant+admin once (idempotent) for local development.
 func (a *Auth) seedDemo(ctx context.Context, log *slog.Logger) {
-	_, _, err := a.createTenantAdmin(ctx, "Acme Corp", "Demo Admin", "demo@crevane.dev", "demo-password")
+	_, _, err := a.createTenantAdmin(ctx, "Acme Corp", "Demo Admin", "demo@example.com", "demo-password")
 	var api *httpx.Error
 	switch {
 	case err == nil:
-		log.Info("seeded demo tenant", "email", "demo@crevane.dev")
+		log.Info("seeded demo tenant", "email", "demo@example.com")
 	case errors.As(err, &api) && api.Status == http.StatusConflict:
 	default:
 		log.Warn("demo seed failed", "error", err.Error())

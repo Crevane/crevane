@@ -5,7 +5,7 @@ Architecture: gateway (auth, rate limit, proxy) -> accounts | pipeline | catalog
 
 ## Try it
     make gw-forward &              # localhost:18080
-    scripts/traffic.sh 120         # synthetic CRM traffic (demo@crevane.dev / demo-password)
+    scripts/traffic.sh 120         # synthetic CRM traffic (demo@example.com / demo-password)
 
 ## Explore (Grafana -> Explore)
 Traces (Tempo, TraceQL)
