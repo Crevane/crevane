@@ -43,3 +43,13 @@ Everything the old README listed per phase, in one place. Run `make help`-style 
 
 ## Using a differently named kind cluster
     make svc-load KIND_CLUSTER=my-cluster
+
+## GitOps (Argo CD) and delivery
+    make argocd-up argocd-apps        # install Argo CD, then hand it the root app (it deploys every service from Git)
+    make argocd-status                # Synced / Healthy per Application
+    make argocd-ui                    # http://localhost:8081
+    # private GHCR packages need a pull secret in both namespaces:
+    kubectl create secret docker-registry ghcr-pull -n crevane --docker-server=ghcr.io --docker-username=<user> --docker-password="$GHCR_PULL_TOKEN"
+    kubectl create secret docker-registry ghcr-pull -n observability --docker-server=ghcr.io --docker-username=<user> --docker-password="$GHCR_PULL_TOKEN"
+    scripts/pin-digests.py <version> image-digests.txt deploy/helm/values/release/v<version>
+
