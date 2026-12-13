@@ -8,6 +8,7 @@ spec:
   destinations:
     - {server: https://kubernetes.default.svc, namespace: crevane}
     - {server: https://kubernetes.default.svc, namespace: argocd}
+    - {server: https://kubernetes.default.svc, namespace: observability}   # alertsink only; the observability stack itself is installed with Helm
   clusterResourceWhitelist: []        # workloads cannot create cluster-scoped objects (CRDs, ClusterRoles, namespaces)
   namespaceResourceBlacklist:
     - {group: "", kind: ResourceQuota}
