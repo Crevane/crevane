@@ -10,3 +10,10 @@ misconfigurations:
       Stateful data tier and the LiteLLM proxy run with a writable root filesystem. They write to /tmp, /run and their
       data directories, so a read-only root needs explicit emptyDir mounts per image, which has to be tested against each
       one. The app services (the Helm chart) already run read-only. Tracked in the issue "harden data tier root filesystems".
+  - id: AWS-0104
+    paths:
+      - terraform-aws-modules/eks/aws/node_groups.tf
+    statement: >
+      Third-party code (the terraform-aws-modules/eks module), not ours. Worker nodes need outbound access to pull images
+      from ECR/GHCR and to reach STS and the EKS API. Egress is already confined by the private subnets and the single NAT
+      gateway. Tighten with VPC endpoints plus a restricted egress rule when moving beyond the sandbox.
