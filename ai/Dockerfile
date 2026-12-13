@@ -16,7 +16,10 @@ ENV FASTEMBED_CACHE_PATH=/opt/models
 RUN if echo "$EXTRAS" | grep -q orchestrator; then /app/.venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"; fi
 
 FROM python:3.12-slim
-RUN useradd --uid 65532 --no-create-home --shell /usr/sbin/nologin app
+# Pull in OS security patches released after the base image was published (libc, openssl, ...). Without this a fixed CVE stays in the image
+# until the upstream tag is rebuilt.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 65532 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY --from=build /app/src /app/src
