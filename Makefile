@@ -200,3 +200,18 @@ drill-run: ## Non-blind: make drill-run S=slow-llm
 	drills/drill.sh run $(S)
 drill-fix: ## Revert any active drill and stop its background load
 	drills/drill.sh fix
+
+# ---- GitOps (Phase 9) ----
+.PHONY: argocd-up argocd-apps argocd-ui argocd-status
+ARGOCD_CHART_VERSION ?= 10.20.9
+argocd-up: ## Slim Argo CD on the cluster (about 270 MiB)
+	helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
+	kubectl create ns argocd --dry-run=client -o yaml | kubectl apply -f -
+	helm upgrade --install argocd argo/argo-cd -n argocd --version $(ARGOCD_CHART_VERSION) -f deploy/argocd/install/values.yaml --wait --timeout 6m
+argocd-apps: ## Hand Argo CD the project and the root app; it creates one Application per service from Git. Needs the ghcr-pull secret if packages are private
+	kubectl apply -f deploy/argocd/project.yaml -f deploy/argocd/root.yaml
+argocd-status: ## Sync and health of every Application
+	kubectl -n argocd get applications.argoproj.io
+argocd-ui: ## http://localhost:8081 (initial admin password: kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)
+	kubectl -n argocd port-forward svc/argocd-server 8081:80
+
