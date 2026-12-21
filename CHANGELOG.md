@@ -2,6 +2,13 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Kafka TLS and AWS IAM auth** for the Go services (franz-go) and the AI scorer (aiokafka), selected by `KAFKA_SECURITY=plaintext|tls|iam`. Local behaviour is unchanged. TLS is tested against a real broker (`make kafka-tls-test`); IAM signing is unit-tested but has never met a real MSK cluster.
+- Chart: optional ServiceAccount (`serviceAccount.*`) for IRSA; `deploy/helm/values/aws/` overlays for the four Kafka services; CI renders and validates them.
+- Terraform: the Kafka IAM policy now includes `kafka-cluster:WriteDataIdempotently`, required by the idempotent producers.
+
 ## [0.3.0] - 2026-12-13
 
 GitOps and infrastructure as code.
