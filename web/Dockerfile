@@ -15,6 +15,8 @@ RUN npm run build
 FROM node:24-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
+# Pick up fixed OS packages (busybox, openssl, ...) published since the base image was built; scanners fail on fixable HIGH CVEs.
+RUN apk upgrade --no-cache
 # The runtime only runs `node server.js`. npm and yarn ship their own copy of `tar` and other tooling that scanners flag
 # (and that an attacker could use), so remove them from the final image.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-*
