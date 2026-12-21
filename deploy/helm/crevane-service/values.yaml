@@ -1,6 +1,11 @@
 name: ""                       # defaults to release name
 image: {repository: "", tag: "", digest: "", pullPolicy: IfNotPresent}   # a digest (sha256:...) wins over the tag and makes the deploy immutable
 imagePullSecrets: []           # e.g. [ghcr-pull] for a private registry
+serviceAccount:
+  create: false                # true on AWS: a dedicated account per service, annotated with its IRSA role
+  name: ""                     # defaults to the service name
+  annotations: {}              # eks.amazonaws.com/role-arn: arn:aws:iam::<account>:role/<name>-kafka-client
+  automountToken: false        # IRSA needs true: the pod must receive the projected web identity token
 replicas: 1
 command: []                    # override the image entrypoint (Python services share one image)
 port: 8080

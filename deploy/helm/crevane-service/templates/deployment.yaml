@@ -17,7 +17,11 @@ spec:
       labels: {{- include "ns.labels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
-      automountServiceAccountToken: false
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ default (include "ns.name" .) .Values.serviceAccount.name }}
+      {{- end }}
+      # Off unless the pod needs a cloud identity: the projected token is the credential IRSA exchanges for AWS access.
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountToken }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- range . }}

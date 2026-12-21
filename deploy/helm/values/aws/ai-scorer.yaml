@@ -1,0 +1,11 @@
+# AWS overlay for ai-scorer: layered after values/local/ai-scorer.yaml. Replace the two placeholders from `terraform output`.
+environment: sandbox
+serviceAccount:
+  create: true
+  automountToken: true   # IRSA: the projected web identity token is exchanged for the role below
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<ACCOUNT_ID>:role/crevane-sandbox-kafka-client
+env:
+  KAFKA_BROKERS: <MSK_BOOTSTRAP_BROKERS_IAM>   # terraform output kafka_bootstrap_brokers_iam (port 9098)
+  KAFKA_SECURITY: iam
+  AWS_REGION: ap-south-1

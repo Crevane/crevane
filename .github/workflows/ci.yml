@@ -91,6 +91,13 @@ jobs:
           for v in deploy/helm/values/local/*.yaml; do
             helm template "$(basename "$v" .yaml)" deploy/helm/crevane-service -n crevane -f "$v"
           done > /tmp/render/all.yaml
+      - name: Render the AWS overlays (local + release + aws layers)
+        run: |
+          for v in deploy/helm/values/aws/*.yaml; do
+            svc=$(basename "$v" .yaml)
+            helm template "$svc" deploy/helm/crevane-service -n crevane \
+              -f "deploy/helm/values/local/$svc.yaml" -f "$v"
+          done > /tmp/render/aws.yaml
       - name: kubeconform (Kubernetes + CRD schemas)
         # Scan every YAML under deploy/ (except Helm sources, which are rendered above, and files that are not Kubernetes objects),
         # so a new directory is covered without editing this job.
@@ -103,7 +110,7 @@ jobs:
             -ignore-filename-pattern '(^|/)deploy/kind/' \
             -ignore-filename-pattern '\.values\.yaml$' \
             -ignore-filename-pattern '(^|/)deploy/argocd/install/' \
-            /tmp/render/all.yaml deploy
+            /tmp/render/all.yaml /tmp/render/aws.yaml deploy
 
   terraform:
     name: Terraform (fmt, validate, tflint, checkov)
