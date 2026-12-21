@@ -173,6 +173,10 @@ obs-forward: ## Prometheus :19090, Loki :13100, Tempo :13200 for dash-check and 
 	scripts/pf.sh observability tempo 13200:3200 /ready
 
 # ---- Reliability ----
+.PHONY: kafka-tls-test
+kafka-tls-test: ## Prove the Go and Python Kafka clients speak TLS to a real broker (scratch namespace, cleaned up)
+	./scripts/kafka-tls-test.sh
+
 .PHONY: load-smoke load-test load-spike load-soak load-ai
 load-smoke: ## 30s sanity check of the k6 scripts (needs `make gw-forward`)
 	k6 run loadtest/smoke.js
