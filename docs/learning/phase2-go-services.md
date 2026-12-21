@@ -9,7 +9,7 @@ Architecture: gateway (auth, rate limit, proxy) -> accounts | pipeline | catalog
 
 ## Explore (Grafana -> Explore)
 Traces (Tempo, TraceQL)
-- `{ resource.service.name = "gateway" && span.http.route =~ "/api/v1/deals.*" }`  -> open one: gateway -> pipeline -> accounts -> SELECT
+- `{ resource.service.name = "gateway" && name =~ "/api/v1/deals.*" }`  -> open one: gateway -> pipeline -> accounts -> SELECT
 - `{ status = error }` errors only; `{ duration > 200ms }` slow only
 - `{ span.chaos.error = true }` spans where a fault was injected
 
