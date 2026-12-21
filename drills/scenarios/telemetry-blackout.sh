@@ -1,7 +1,7 @@
 TITLE="Telemetry pipeline outage (blind spot)"
 SYMPTOM="Dashboards go flat / 'No data' and traces stop appearing, while users may be perfectly fine."
 INJECT_DESC="otel-gateway (the central collector tier) is scaled to 0."
-SIGNALS="Traces and logs stop arriving; otel-agent export failures and queue growth; app dashboards flatline. Prometheus 'up' for the apps is still 1: the apps are fine, the OBSERVATION of them is broken. The CollectorGatewayDown alert (absent-based) fires after ~2 min."
+SIGNALS="Traces and logs stop arriving; otel-agent export failures and queue growth; app dashboards flatline. Pods stay Ready and the gateway still answers a direct curl: the apps are fine, the OBSERVATION of them is broken (the apps push OTLP, so they have no `up` series to check; their metrics simply go stale). The CollectorGatewayDown alert (absent-based) fires after ~2 min."
 FIND="Compare 'no data' against a direct black-box check (curl the gateway). Check the collector's own metrics/logs: otel-agent exporter send_failed + queue size."
 ROOT_CAUSE="Observability pipeline down. Apps are healthy but you are flying blind."
 MITIGATION="Restore the collector; agents buffer briefly (bounded queue) then drop; alert on absent data (absent()/up for the collectors) and keep a black-box probe independent of the pipeline."

@@ -385,7 +385,7 @@ data:
       {
        "id": 7,
        "type": "stat",
-       "title": "Pods up",
+       "title": "Pods ready",
        "description": "",
        "datasource": {
         "type": "prometheus",
@@ -397,7 +397,7 @@ data:
           "type": "prometheus",
           "uid": "prometheus"
          },
-         "expr": "count(up{job=~\"crevane/($service)\"} == 1) or vector(0)",
+         "expr": "count(kube_pod_status_ready{namespace=\"crevane\", pod=~\"($service)-[a-z0-9]+-[a-z0-9]+\", condition=\"true\"} == 1) or vector(0)",
          "legendFormat": "",
          "refId": "A",
          "instant": true
