@@ -2,6 +2,7 @@
 package kafka
 
 import (
+	"context"
 	"os"
 	"strings"
 	"time"
@@ -32,7 +33,11 @@ func newKotel(group string) (*kotel.Kotel, *kotel.Tracer) {
 // retries. Produce spans are created by the kotel hook and carry the context set on the record.
 func NewProducer(brokers []string, clientID string) (*kgo.Client, error) {
 	k, _ := newKotel("")
-	return kgo.NewClient(
+	sec, err := SecurityOpts(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return kgo.NewClient(append(sec,
 		kgo.SeedBrokers(brokers...),
 		kgo.ClientID(clientID),
 		kgo.WithHooks(k.Hooks()...),
@@ -41,5 +46,5 @@ func NewProducer(brokers []string, clientID string) (*kgo.Client, error) {
 		kgo.ProduceRequestTimeout(10*time.Second),
 		kgo.RecordDeliveryTimeout(15*time.Second),
 		kgo.RecordRetries(5),
-	)
+	)...)
 }
