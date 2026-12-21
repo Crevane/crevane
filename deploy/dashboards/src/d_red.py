@@ -18,7 +18,9 @@ def build():
     p.append(stat("p99 latency", f'histogram_quantile(0.99, sum by (le) (rate({HTTP}_bucket{{{SEL}}}[$__rate_interval])))', 12, 1, unit="s", decimals=3,
                   thresholds=[{"color": "green", "value": None}, {"color": "orange", "value": 0.5}, {"color": "red", "value": 2}]))
     p.append(stat("In flight", f'sum(http_server_active_requests{{{SEL}}}) or vector(0)', 16, 1, desc="Saturation hint: requests being served right now."))
-    p.append(stat("Pods up", 'count(up{job=~"crevane/($service)"} == 1) or vector(0)', 20, 1, thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}]))
+    # Apps push OTLP, so they have no `up` series; readiness from kube-state-metrics is the equivalent.
+    p.append(stat("Pods ready", 'count(kube_pod_status_ready{namespace="crevane", pod=~"($service)-[a-z0-9]+-[a-z0-9]+", condition="true"} == 1) or vector(0)', 20, 1,
+                  thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 1}]))
 
     p.append(row("Rate, Errors, Duration over time", 5))
     p.append(timeseries("Requests by route", f'sum by (job, http_route) (rate({HTTP}_count{{{SEL}}}[$__rate_interval]))', 0, 6, 8, unit="reqps",
