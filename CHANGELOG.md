@@ -8,6 +8,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Kafka TLS and AWS IAM auth** for the Go services (franz-go) and the AI scorer (aiokafka), selected by `KAFKA_SECURITY=plaintext|tls|iam`. Local behaviour is unchanged. TLS is tested against a real broker (`make kafka-tls-test`); IAM signing is unit-tested but has never met a real MSK cluster.
 - Chart: optional ServiceAccount (`serviceAccount.*`) for IRSA; `deploy/helm/values/aws/` overlays for the four Kafka services; CI renders and validates them.
 - Terraform: the Kafka IAM policy now includes `kafka-cluster:WriteDataIdempotently`, required by the idempotent producers.
+- **SRE interview kit** (`docs/interview`): concept notes, 72 questions with answers, 10 incident scenarios built from the drills, query cheat sheets checked against a live cluster (`make interview-check`), a system-design answer and a mock-interview runner (`make interview`).
+
+### Fixed
+- The RED dashboard's "Pods up" panel always read 0 because the apps push OTLP and have no `up` series; it now counts Ready pods.
+- A TraceQL example in the phase 2 guide that returned no traces.
 
 ## [0.3.0] - 2026-12-13
 
