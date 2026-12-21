@@ -62,7 +62,11 @@ func NewConsumer(cfg ConsumerConfig) (*Consumer, error) {
 		cfg.Backoff = 200 * time.Millisecond
 	}
 	k, tr := newKotel(cfg.Group)
-	cl, err := kgo.NewClient(
+	sec, err := SecurityOpts(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	cl, err := kgo.NewClient(append(sec,
 		kgo.SeedBrokers(cfg.Brokers...),
 		kgo.ClientID(cfg.ClientID),
 		kgo.ConsumerGroup(cfg.Group),
@@ -72,7 +76,7 @@ func NewConsumer(cfg ConsumerConfig) (*Consumer, error) {
 		kgo.BlockRebalanceOnPoll(),
 		kgo.WithHooks(k.Hooks()...),
 		kgo.FetchMaxWait(time.Second),
-	)
+	)...)
 	if err != nil {
 		return nil, err
 	}

@@ -9,7 +9,7 @@ Infrastructure for running Crevane on AWS in `ap-south-1`. **This has been valid
 | `network` | VPC, 2 AZs, public / private / database subnets, **one** NAT gateway, flow logs | the kind node network |
 | `eks` | EKS (v1.35, check the supported versions before applying), managed node group on Graviton (`t4g.large`, arm64), IRSA, KMS-encrypted secrets, control-plane logs, add-ons (CoreDNS, VPC CNI with network policy, kube-proxy, EBS CSI, Pod Identity agent) | kind cluster |
 | `rds` | PostgreSQL 17, single AZ, encrypted, IAM auth, generated master password in Secrets Manager, Performance Insights | `postgres` StatefulSet |
-| `msk` | Kafka 3.8, one broker per AZ, TLS + IAM auth only, KMS-encrypted, broker logs and Prometheus exporters | Redpanda (**needs a client change**, see below) |
+| `msk` | Kafka 3.8, one broker per AZ, TLS + IAM auth only, KMS-encrypted, broker logs and Prometheus exporters | Redpanda (services switch with `KAFKA_SECURITY=iam`, see below) |
 | `ecr` | 8 repositories, immutable tags, scan on push, KMS encryption, lifecycle policy | GHCR (kept as the release source) |
 | `irsa` | Least-privilege roles: Kafka client, External Secrets, Prometheus remote write, and a GitHub Actions role that can push to ECR from release tags only | static credentials (none on kind) |
 
@@ -66,7 +66,7 @@ checkov --config-file .checkov.yaml -d .
 
 ## Not covered (honest list)
 
-- **The services cannot connect to MSK yet.** MSK only accepts TLS with IAM auth. The Go (franz-go) and Python (aiokafka) clients are configured for plaintext. Enabling TLS and IAM sign-in is a small, well-understood change, but it is not done. Details in `docs/aws-swap.md`.
+- **Kafka IAM auth is coded but never handshaken with a real MSK.** The clients support it (`KAFKA_SECURITY=iam`) and TLS is proven against a real broker, but only MSK implements IAM auth. Topics are not created by Terraform: MSK has auto-create off, so create `crm.accounts`, `crm.leads`, `crm.deals` and `crm.dlq` before the first deploy. Details in `docs/aws-swap.md`.
 - **Redis**: ElastiCache is the natural replacement and is not written yet.
 - **AI database**: pgvector needs the `vector` extension on RDS (supported, enable with `CREATE EXTENSION`). A second RDS instance, or a second database on this one, is a follow-up.
 - **Observability backends**: the decision between self-hosted Tempo/Loki/Prometheus and managed services (AMP, AMG, CloudWatch, X-Ray) is in `docs/aws-swap.md`. Only the IAM role for Prometheus remote write exists here.

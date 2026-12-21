@@ -29,8 +29,10 @@ module "kafka_client" {
 
 data "aws_iam_policy_document" "kafka_client" {
   statement {
-    sid       = "ConnectToCluster"
-    actions   = ["kafka-cluster:Connect", "kafka-cluster:DescribeCluster"]
+    sid = "ConnectToCluster"
+    # WriteDataIdempotently: the franz-go producer is idempotent by default and the scorer's aiokafka producer enables it,
+    # and MSK authorizes that separately from WriteData on the cluster resource.
+    actions   = ["kafka-cluster:Connect", "kafka-cluster:DescribeCluster", "kafka-cluster:WriteDataIdempotently"]
     resources = [var.msk_cluster_arn]
   }
   statement {

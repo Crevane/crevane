@@ -23,7 +23,7 @@ dependencies = [
 # Upgrade both together and re-check the llm spans in Tempo.
 # Orchestrator: agent framework + embeddings. Scorer: Kafka + LLM client. Mock LLM needs nothing extra.
 orchestrator = ["langgraph>=0.6", "langchain-core>=0.3", "langchain-openai>=0.3", "openai>=1.60,<2", "fastembed>=0.5", "pgvector>=0.3"]
-scorer = ["aiokafka>=0.12", "openai>=1.60,<2", "cramjam>=2.9"]  # cramjam: snappy/lz4/zstd codecs used by the Go producers
+scorer = ["aiokafka>=0.12", "openai>=1.60,<2", "cramjam>=2.9", "aws-msk-iam-sasl-signer-python>=1.0"]  # cramjam: codecs used by the Go producers; signer: MSK IAM tokens
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 
 [build-system]

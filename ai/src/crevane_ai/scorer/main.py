@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from crevane_ai.common.auth import service_token
 from crevane_ai.common.config import env, env_int
+from crevane_ai.common.kafka_security import kafka_security_kwargs
 from crevane_ai.common.telemetry import instrument_app, setup_telemetry
 
 log = logging.getLogger("scorer")
@@ -126,9 +127,10 @@ class Scorer:
 
     async def run(self) -> None:
         brokers = env("KAFKA_BROKERS", "redpanda.crevane:9092")
+        security = kafka_security_kwargs()
         consumer = AIOKafkaConsumer(TOPIC_IN, bootstrap_servers=brokers, group_id="ai-scorer", enable_auto_commit=False, auto_offset_reset="earliest",
-                                    max_poll_interval_ms=300000, client_id="ai-scorer")
-        producer = AIOKafkaProducer(bootstrap_servers=brokers, acks="all", enable_idempotence=True, client_id="ai-scorer-dlq")
+                                    max_poll_interval_ms=300000, client_id="ai-scorer", **security)
+        producer = AIOKafkaProducer(bootstrap_servers=brokers, acks="all", enable_idempotence=True, client_id="ai-scorer-dlq", **security)
         await producer.start()
         await consumer.start()
         self.ready = True

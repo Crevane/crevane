@@ -83,7 +83,7 @@ Security decisions worth being able to explain:
 - **IMDSv2 with hop limit 1**, so a compromised pod cannot read the node's credentials.
 - **The API endpoint is closed by default.**
 
-An honest gap, found while writing the swap guide: **the services cannot connect to MSK yet.** It accepts TLS with IAM auth only, and the Go and Python Kafka clients speak plaintext. A comment in the module claimed "no code change"; it was wrong and has been corrected. See [aws-swap.md](../aws-swap.md) for this and the other gaps.
+A gap found while writing the swap guide: MSK accepts TLS with IAM auth only, and the Go and Python Kafka clients spoke plaintext. A comment in the module claimed "no code change"; it was wrong and has been corrected. The clients now support `KAFKA_SECURITY=iam` (see [Kafka authentication](kafka-auth.md)). See [aws-swap.md](../aws-swap.md) for the remaining gaps.
 
 ## 5. Interview material
 
@@ -92,7 +92,7 @@ An honest gap, found while writing the swap guide: **the services cannot connect
 - **GitOps drift.** What is the difference between self-heal and prune? Why ignore `spec.replicas` with an HPA?
 - **IRSA vs static keys vs node role.** Why does a hop limit of 1 on IMDS matter?
 - **Terraform without credentials.** What can you prove with `validate`, tflint and checkov, and what only `plan` and `apply` can prove?
-- **What would you do next?** Kafka IAM auth, ElastiCache, ingress and TLS, and real alert routing, in that order.
+- **What would you do next?** ElastiCache, ingress and TLS, a real MSK handshake, and real alert routing, in that order.
 
 ## Commands
 
