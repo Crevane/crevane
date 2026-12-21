@@ -93,6 +93,8 @@ Each guide is hands-on and tied to the code in this repository.
 | [SLOs](docs/learning/phase7-slos.md) | Error budgets, multi-window burn-rate alerting, routing and inhibition |
 | [Reliability](docs/learning/phase8-reliability.md) | Load testing, autoscaling, network policy, incident response |
 | [Delivery](docs/learning/phase9-delivery.md) | CI gates, image supply chain, GitOps with Argo CD, Terraform for AWS |
+| [Kafka auth](docs/learning/kafka-auth.md) | TLS and AWS IAM authentication for Kafka clients |
+| [SRE interview kit](docs/interview) | 72 questions, 10 incident scenarios, cheat sheets, a system-design answer, a mock-interview runner |
 
 ## Break it on purpose
 

@@ -53,3 +53,7 @@ Everything the old README listed per phase, in one place. Run `make help`-style 
     kubectl create secret docker-registry ghcr-pull -n observability --docker-server=ghcr.io --docker-username=<user> --docker-password="$GHCR_PULL_TOKEN"
     scripts/pin-digests.py <version> image-digests.txt deploy/helm/values/release/v<version>
 
+## Interview kit
+    make interview                       # 10 random questions with model answers
+    make interview ARGS="-n 5 -s E"      # 5 questions from one section (SLOs and alerting)
+    make interview-check                 # run every query in the cheat sheet against the live backends

@@ -173,6 +173,12 @@ obs-forward: ## Prometheus :19090, Loki :13100, Tempo :13200 for dash-check and 
 	scripts/pf.sh observability tempo 13200:3200 /ready
 
 # ---- Reliability ----
+.PHONY: interview interview-check
+interview: ## Mock interview: random questions from docs/interview (ARGS="-n 5 -s E" to narrow)
+	python3 scripts/mock-interview.py $(ARGS)
+interview-check: ## Run every query in the interview cheat sheet against the live backends (needs obs port-forwards)
+	python3 scripts/check-cheatsheet.py
+
 .PHONY: kafka-tls-test
 kafka-tls-test: ## Prove the Go and Python Kafka clients speak TLS to a real broker (scratch namespace, cleaned up)
 	./scripts/kafka-tls-test.sh
