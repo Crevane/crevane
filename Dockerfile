@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # One Dockerfile for all Go services: docker build --build-arg SERVICE=accounts .
 # Build on the runner's own architecture and cross-compile: much faster than emulating the target under QEMU.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG SERVICE
